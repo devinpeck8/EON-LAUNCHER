@@ -1,24 +1,15 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Eon Launcher</title>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#100b1c"><title>Eon Launcher</title>
 <style>
-:root{color-scheme:dark;font-family:Inter,Segoe UI,Arial,sans-serif;background:#100d19;color:#f6f1ff}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 75% 10%,#42236d 0,transparent 38%),linear-gradient(135deg,#100d19,#171126 60%,#0c0a13)}
-header{height:76px;display:flex;align-items:center;padding:0 34px;border-bottom:1px solid #ffffff18;background:#100d19aa}
-.logo{font-size:22px;font-weight:800;letter-spacing:2px}.logo span{color:#b78aff}
-main{max-width:1050px;margin:70px auto;padding:0 28px}.eyebrow{color:#b78aff;font-size:12px;font-weight:800;letter-spacing:3px}
-h1{font-size:54px;margin:12px 0 10px;line-height:1.05}.sub{color:#bdb4cc;font-size:17px;max-width:610px;line-height:1.6}
-.panel{margin-top:38px;padding:28px;border:1px solid #ffffff20;border-radius:18px;background:#1b1528d9;box-shadow:0 20px 80px #0005}
-.panel h2{margin:0 0 10px;font-size:20px}.muted{color:#aaa0b8;line-height:1.5}
-.status{display:inline-flex;align-items:center;gap:9px;padding:9px 13px;border-radius:999px;background:#30223f;color:#d9c5ff;font-size:12px;font-weight:700;letter-spacing:1px}
-.dot{width:8px;height:8px;border-radius:50%;background:#c59aff;box-shadow:0 0 12px #c59aff}
-footer{margin-top:40px;color:#81778e;font-size:12px}
-</style></head>
-<body><header><div class="logo">EON <span>LAUNCHER</span></div></header>
-<main><div class="eyebrow">YOUR NEXT ERA STARTS HERE</div><h1>Welcome to<br><span style="color:#bd91ff">Eon Launcher.</span></h1>
-<p class="sub">Your Fortnite legacy launcher. A clean home for your builds, updates, and community.</p>
-<section class="panel"><div class="status"><span class="dot"></span> INITIAL BUILD</div><h2 style="margin-top:18px">Launcher shell is ready</h2>
-<p class="muted">This installer build confirms the Windows desktop app and packaging pipeline. Discord sign-in, approval checks, and Fortnite build delivery will be connected after the public authentication service is configured.</p></section>
-<footer>EON LAUNCHER · WINDOWS DESKTOP</footer></main></body></html>
+:root{font-family:Inter,Segoe UI,Arial,sans-serif;color:#f8f4ff;background:#0b0912;font-synthesis:none}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 75% 20%,#47236f88 0,transparent 40%),radial-gradient(ellipse at 12% 90%,#28164b66 0,transparent 42%),#0b0912}
+header{height:76px;display:flex;align-items:center;justify-content:space-between;padding:0 38px;border-bottom:1px solid #ffffff12;background:#0b0912cc}.brand{display:flex;align-items:center;gap:12px;font-weight:850;letter-spacing:2.5px;font-size:17px}.brand img{width:38px;height:38px;border-radius:11px}.brand span{color:#bd91ff}.top-note{color:#8f849f;font-size:11px;letter-spacing:1.5px}
+main{min-height:calc(100vh - 76px);display:grid;grid-template-columns:1.1fr .9fr;align-items:center;gap:7%;max-width:1180px;margin:auto;padding:62px 34px}.hero .eyebrow{font-size:11px;color:#c39aff;letter-spacing:3px;font-weight:800}.hero h1{font-size:clamp(42px,5.5vw,70px);line-height:1.02;letter-spacing:-2.5px;margin:18px 0}.hero h1 span{color:#bd91ff}.hero p{color:#aaa0b8;font-size:16px;line-height:1.75;max-width:500px}.features{display:flex;gap:22px;flex-wrap:wrap;margin-top:32px;color:#b8adc6;font-size:12px}.features span:before{content:"✦";color:#bb8cff;margin-right:8px}
+.login-card{width:100%;max-width:430px;justify-self:end;padding:35px;border-radius:23px;border:1px solid #ffffff20;background:linear-gradient(145deg,#21182fef,#15101fee);box-shadow:0 28px 90px #0008;position:relative;overflow:hidden}.login-card:before{content:"";position:absolute;width:220px;height:220px;border-radius:50%;background:#9b5cff18;filter:blur(35px);top:-130px;right:-80px}.card-icon{width:56px;height:56px;border-radius:17px;box-shadow:0 8px 32px #8f52db44}.card-kicker{color:#b995e9;font-size:10px;letter-spacing:2.4px;font-weight:800;margin-top:27px}h2{font-size:27px;margin:9px 0 8px;letter-spacing:-.6px}.card-copy{color:#a99fb5;font-size:13px;line-height:1.65;margin:0 0 26px}
+.discord{width:100%;border:0;border-radius:12px;padding:15px 18px;background:#5865f2;color:white;font-weight:750;font-size:14px;cursor:pointer;transition:.2s;display:flex;justify-content:center;align-items:center;gap:11px}.discord:hover{background:#7180ff;transform:translateY(-1px)}.discord-mark{font-size:20px}.fine{font-size:11px;color:#81768f;line-height:1.6;margin:16px 0 0;text-align:center}.status{display:flex;align-items:center;gap:8px;color:#9d91aa;font-size:10px;letter-spacing:1.4px;margin-top:26px}.dot{width:7px;height:7px;border-radius:50%;background:#b78aff;box-shadow:0 0 10px #b78aff}.message{display:none;margin-top:14px;padding:11px 12px;border:1px solid #ffffff18;border-radius:9px;color:#d7c5f0;font-size:12px;line-height:1.5;background:#ffffff08}
+footer{grid-column:1/-1;color:#6f657b;font-size:10px;letter-spacing:1.3px;margin-top:18px;display:flex;justify-content:space-between}@media(max-width:800px){main{grid-template-columns:1fr;gap:38px;padding-top:48px}.login-card{justify-self:start;max-width:100%}.top-note{display:none}footer{gap:10px;flex-wrap:wrap}}
+</style></head><body>
+<header><div class="brand"><img src="../assets/eon-icon.svg" alt="Eon icon"><div>EON <span>LAUNCHER</span></div></div><div class="top-note">FORTNITE LEGACY · WINDOWS</div></header>
+<main><section class="hero"><div class="eyebrow">YOUR NEXT ERA STARTS HERE</div><h1>Return to the<br><span>drop zone.</span></h1><p>Your home for Fortnite legacy builds. Sign in with your community account and keep your launcher access in one place.</p><div class="features"><span>Community access</span><span>Legacy builds</span><span>Built for PC</span></div></section>
+<section class="login-card"><img class="card-icon" src="../assets/eon-icon.svg" alt="Eon Launcher icon"><div class="card-kicker">WELCOME BACK</div><h2>Sign in to Eon</h2><p class="card-copy">Continue with Discord to access your Eon Launcher account. Account approval and build access will be handled securely by the Eon service.</p><button class="discord" id="discordLogin" type="button"><span class="discord-mark">◉</span> Continue with Discord</button><div class="message" id="message" role="status">Discord sign-in is not connected yet. The secure Eon authentication service must be configured before public users can log in.</div><p class="fine">By continuing, you agree to use Eon Launcher responsibly. Never share your Discord password with anyone.</p><div class="status"><span class="dot"></span> LAUNCHER READY · AUTH SERVICE PENDING</div></section>
+<footer><span>© EON LAUNCHER</span><span>DESIGNED FOR THE COMMUNITY</span></footer></main>
+<script>document.getElementById("discordLogin").addEventListener("click",()=>{const m=document.getElementById("message");m.style.display="block";m.scrollIntoView({behavior:"smooth",block:"nearest"});});</script></body></html>
