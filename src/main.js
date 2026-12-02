@@ -8,7 +8,7 @@ function createWindow() {
     minWidth: 850,
     minHeight: 560,
     backgroundColor: "#100d19",
-    title: "Project Era",
+    title: "Eon Launcher",
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
