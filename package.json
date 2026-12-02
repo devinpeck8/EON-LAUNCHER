@@ -1,9 +1,9 @@
 {
-  "name": "project-era",
+  "name": "eon-launcher",
   "version": "1.0.0",
-  "description": "Project Era Windows launcher",
+  "description": "Eon Launcher - Fortnite legacy launcher",
   "main": "src/main.js",
-  "author": "Project Era",
+  "author": "Eon Launcher",
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
@@ -14,20 +14,13 @@
     "electron-builder": "^26.0.12"
   },
   "build": {
-    "appId": "com.projectera.launcher",
-    "productName": "Project Era",
-    "directories": {
-      "output": "dist"
-    },
-    "files": [
-      "src/**/*",
-      "package.json"
-    ],
+    "appId": "com.eonlauncher.desktop",
+    "productName": "Eon Launcher",
+    "directories": { "output": "dist" },
+    "files": ["src/**/*", "package.json"],
     "win": {
-      "target": [
-        "nsis"
-      ],
-      "artifactName": "Project-Era-Setup-${version}.${ext}"
+      "target": ["nsis"],
+      "artifactName": "Eon-Launcher-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
