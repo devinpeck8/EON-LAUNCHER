@@ -29,6 +29,38 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
 let mainWindow;
 let callbackServer;
 let activeDownload = false;
+const importedBuildFile = path.join(app.getPath("userData"), "imported-build.json");
+
+function findFortniteExecutable(root) {
+  const expected = path.join(root, "FortniteGame", "Binaries", "Win64", "FortniteClient-Win64-Shipping.exe");
+  if (fs.existsSync(expected) && fs.statSync(expected).isFile()) return expected;
+  const direct = path.join(root, "FortniteClient-Win64-Shipping.exe");
+  if (fs.existsSync(direct) && fs.statSync(direct).isFile()) return direct;
+  let visited = 0;
+  const queue = [{ dir: root, depth: 0 }];
+  while (queue.length && visited < 2500) {
+    const current = queue.shift();
+    if (current.depth > 5) continue;
+    let entries;
+    try { entries = fs.readdirSync(current.dir, { withFileTypes: true }); } catch { continue; }
+    for (const entry of entries) {
+      visited++;
+      if (visited >= 2500) break;
+      const full = path.join(current.dir, entry.name);
+      if (entry.isFile() && entry.name.toLowerCase() === "fortniteclient-win64-shipping.exe") return full;
+      if (entry.isDirectory() && current.depth < 5 && ![".git", "node_modules", "$recycle.bin"].includes(entry.name.toLowerCase())) queue.push({ dir: full, depth: current.depth + 1 });
+    }
+  }
+  return null;
+}
+
+function readImportedBuild() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(importedBuildFile, "utf8"));
+    if (saved && saved.executable && fs.existsSync(saved.executable)) return saved;
+  } catch {}
+  return null;
+}
 
 function sendAuth(payload) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("auth:state", payload);
@@ -107,6 +139,27 @@ function safeFilenameFromHeader(value) {
   name = path.basename(name).replace(/[<>:"|?*]/g, "_").slice(0, 180);
   return name || null;
 }
+
+ipcMain.handle("build:get-imported", async () => {
+  const saved = readImportedBuild();
+  return saved ? { imported: true, folder: saved.folder, executable: saved.executable } : { imported: false };
+});
+
+ipcMain.handle("build:import", async () => {
+  const choice = await dialog.showOpenDialog(mainWindow, {
+    title: "Select extracted Fortnite Chapter 2 Season 2 folder",
+    buttonLabel: "Import build folder",
+    properties: ["openDirectory"]
+  });
+  if (choice.canceled || !choice.filePaths.length) return { ok: false, cancelled: true };
+  const folder = choice.filePaths[0];
+  const executable = findFortniteExecutable(folder);
+  if (!executable) return { ok: false, message: "I couldn’t find FortniteClient-Win64-Shipping.exe in that folder. Extract the downloaded build first, then select the main extracted Fortnite folder." };
+  const saved = { folder, executable, importedAt: new Date().toISOString(), build: "Fortnite Chapter 2 Season 2 v12.60" };
+  fs.mkdirSync(path.dirname(importedBuildFile), { recursive: true });
+  fs.writeFileSync(importedBuildFile, JSON.stringify(saved, null, 2), "utf8");
+  return { ok: true, folder, executable };
+});
 
 ipcMain.handle("build:download", async () => {
   if (activeDownload) return { ok: false, message: "A build download is already running." };
