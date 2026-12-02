@@ -1,33 +1,6 @@
 {
-  "name": "eon-launcher",
-  "version": "1.0.0",
-  "description": "Eon Launcher - Fortnite legacy launcher",
-  "main": "src/main.js",
-  "author": "Eon Launcher",
-  "license": "UNLICENSED",
-  "scripts": {
-    "start": "electron .",
-    "build": "electron-builder --win nsis --publish never"
-  },
-  "devDependencies": {
-    "electron": "^39.2.7",
-    "electron-builder": "^26.0.12"
-  },
-  "build": {
-    "appId": "com.eonlauncher.desktop",
-    "productName": "Eon Launcher",
-    "directories": { "output": "dist" },
-    "files": ["src/**/*", "package.json"],
-    "win": {
-      "target": ["nsis"],
-      "artifactName": "Eon-Launcher-Setup-${version}.${ext}"
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
-    }
-  }
+"name":"eon-launcher","version":"1.1.0","description":"Eon Launcher - Fortnite legacy launcher","main":"src/main.js","author":"Eon Launcher","license":"UNLICENSED",
+"scripts":{"start":"electron .","build":"node scripts/build-icon.cjs && electron-builder --win nsis --publish never"},
+"devDependencies":{"electron":"^39.2.7","electron-builder":"^26.0.12","png-to-ico":"^2.1.8","sharp":"^0.34.5"},
+"build":{"appId":"com.eonlauncher.desktop","productName":"Eon Launcher","directories":{"output":"dist"},"files":["src/**/*","assets/eon-icon.svg","assets/eon-icon.png","assets/eon-icon.ico","package.json"],"win":{"icon":"assets/eon-icon.ico","target":["nsis"],"artifactName":"Eon-Launcher-Setup-\u0024{version}.\u0024{ext}"},"nsis":{"oneClick":false,"perMachine":false,"allowToChangeInstallationDirectory":true,"createDesktopShortcut":true,"createStartMenuShortcut":true}}
 }
