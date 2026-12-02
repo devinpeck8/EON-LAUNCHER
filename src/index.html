@@ -6,22 +6,62 @@ header{height:76px;display:flex;align-items:center;justify-content:space-between
 main{min-height:calc(100vh - 76px);display:grid;grid-template-columns:1.1fr .9fr;align-items:center;gap:7%;max-width:1180px;margin:auto;padding:62px 34px}.hero .eyebrow{font-size:11px;color:#c39aff;letter-spacing:3px;font-weight:800}.hero h1{font-size:clamp(42px,5.5vw,70px);line-height:1.02;letter-spacing:-2.5px;margin:18px 0}.hero h1 span{color:#bd91ff}.hero p{color:#aaa0b8;font-size:16px;line-height:1.75;max-width:500px}.features{display:flex;gap:22px;flex-wrap:wrap;margin-top:32px;color:#b8adc6;font-size:12px}.features span:before{content:"✦";color:#bb8cff;margin-right:8px}
 .login-card{width:100%;max-width:430px;justify-self:end;padding:35px;border-radius:23px;border:1px solid #ffffff20;background:linear-gradient(145deg,#21182fef,#15101fee);box-shadow:0 28px 90px #0008;position:relative;overflow:hidden}.login-card:before{content:"";position:absolute;width:220px;height:220px;border-radius:50%;background:#9b5cff18;filter:blur(35px);top:-130px;right:-80px}.card-icon{width:56px;height:56px;border-radius:17px;box-shadow:0 8px 32px #8f52db44}.card-kicker{color:#b995e9;font-size:10px;letter-spacing:2.4px;font-weight:800;margin-top:27px}h2{font-size:27px;margin:9px 0 8px;letter-spacing:-.6px}.card-copy{color:#a99fb5;font-size:13px;line-height:1.65;margin:0 0 26px}
 .discord{width:100%;border:0;border-radius:12px;padding:15px 18px;background:#5865f2;color:white;font-weight:750;font-size:14px;cursor:pointer;transition:.2s;display:flex;justify-content:center;align-items:center;gap:11px}.discord:hover{background:#7180ff;transform:translateY(-1px)}.community-link{display:flex;justify-content:center;align-items:center;width:100%;margin-top:11px;padding:13px 18px;border:1px solid #a879e8;border-radius:12px;color:#d9c2ff;text-decoration:none;font-size:13px;font-weight:700;background:#9b5cff16;transition:.2s}.community-link:hover{background:#9b5cff30;transform:translateY(-1px)}.discord-mark{font-size:20px}.fine{font-size:11px;color:#81768f;line-height:1.6;margin:16px 0 0;text-align:center}.status{display:flex;align-items:center;gap:8px;color:#9d91aa;font-size:10px;letter-spacing:1.4px;margin-top:26px}.dot{width:7px;height:7px;border-radius:50%;background:#b78aff;box-shadow:0 0 10px #b78aff}.message{display:none;margin-top:14px;padding:11px 12px;border:1px solid #ffffff18;border-radius:9px;color:#d7c5f0;font-size:12px;line-height:1.5;background:#ffffff08}
+
+.dashboard{display:none;max-width:1180px;margin:auto;padding:48px 34px;min-height:calc(100vh - 76px)}
+.dashboard[hidden]{display:none}
+.dash-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:30px}
+.dash-heading h1{font-size:36px;margin:0;letter-spacing:-1.2px}
+.dash-heading p{color:#a99fb5;margin:8px 0 0}
+.build-card{display:grid;grid-template-columns:1fr 1fr;gap:28px;padding:28px;border:1px solid #ffffff20;border-radius:22px;background:linear-gradient(145deg,#21182fef,#15101fee);box-shadow:0 25px 70px #0006}
+.build-art{min-height:260px;border-radius:16px;background:radial-gradient(circle at 65% 35%,#a05cff66,transparent 35%),linear-gradient(140deg,#39205c,#120d1c 70%);display:flex;flex-direction:column;justify-content:flex-end;padding:24px}
+.build-art .season{font-size:11px;letter-spacing:2px;color:#d5b8ff;font-weight:800}
+.build-art h2{font-size:34px;line-height:1.05;margin:10px 0}
+.build-details{display:flex;flex-direction:column;justify-content:center}
+.build-details h2{font-size:25px}
+.build-details p{color:#aaa0b8;line-height:1.7;font-size:13px}
+.build-meta{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0 20px}
+.build-meta span{border:1px solid #ffffff20;background:#ffffff08;padding:7px 10px;border-radius:8px;color:#cfc3db;font-size:11px}
+.primary-action,.secondary-action{width:100%;padding:15px;border-radius:11px;font-weight:800;font-size:14px;cursor:pointer}
+.primary-action{border:0;background:linear-gradient(100deg,#8b4de0,#b16cff);color:white}
+.primary-action:disabled{opacity:.55;cursor:wait}
+.secondary-action{margin-top:10px;border:1px solid #ffffff24;background:#ffffff08;color:#d9c2ff}
+.secondary-action:disabled{opacity:.4;cursor:not-allowed}
+.download-status{margin-top:17px;color:#cbb8e1;font-size:12px;min-height:20px;overflow-wrap:anywhere}
+.progress-track{height:8px;border-radius:20px;background:#ffffff15;overflow:hidden;margin-top:9px}
+.progress-fill{height:100%;width:0;background:linear-gradient(90deg,#8b4de0,#c39aff);transition:width .2s}
+.dash-bottom{display:flex;justify-content:space-between;gap:16px;color:#81768f;font-size:11px;margin-top:24px}
+@media(max-width:800px){.build-card{grid-template-columns:1fr}.dash-heading{align-items:flex-start;flex-direction:column}.dash-heading h1{font-size:29px}}
 footer{grid-column:1/-1;color:#6f657b;font-size:10px;letter-spacing:1.3px;margin-top:18px;display:flex;justify-content:space-between}@media(max-width:800px){main{grid-template-columns:1fr;gap:38px;padding-top:48px}.login-card{justify-self:start;max-width:100%}.top-note{display:none}footer{gap:10px;flex-wrap:wrap}}
 </style></head><body>
 <header><div class="brand"><img src="../assets/eon-icon.svg" alt="Eon icon"><div>EON <span>LAUNCHER</span></div></div><div class="top-note">FORTNITE LEGACY · WINDOWS</div></header>
-<main><section class="hero"><div class="eyebrow">YOUR NEXT ERA STARTS HERE</div><h1>Return to the<br><span>drop zone.</span></h1><p>Your home for Fortnite legacy builds. Sign in with your community account and keep your launcher access in one place.</p><div class="features"><span>Community access</span><span>Legacy builds</span><span>Built for PC</span></div></section>
+<main id="loginView"><section class="hero"><div class="eyebrow">YOUR NEXT ERA STARTS HERE</div><h1>Return to the<br><span>drop zone.</span></h1><p>Your home for Fortnite legacy builds. Sign in with your community account and keep your launcher access in one place.</p><div class="features"><span>Community access</span><span>Legacy builds</span><span>Built for PC</span></div></section>
 <section class="login-card"><img class="card-icon" src="../assets/eon-icon.svg" alt="Eon Launcher icon"><div class="card-kicker">WELCOME BACK</div><h2>Sign in to Eon</h2><p class="card-copy">Continue with Discord to access your Eon Launcher account. Account approval and build access will be handled securely by the Eon service.</p><button class="discord" id="discordLogin" type="button"><span class="discord-mark">◉</span> Continue with Discord</button><a class="community-link" href="https://discord.gg/zUN8kRsAx4" target="_blank" rel="noopener noreferrer">Join the Eon Discord Community ↗</a><div class="message" id="message" role="status" aria-live="polite"></div><button id="logoutButton" type="button" style="display:none;width:100%;margin-top:10px;padding:11px;border:1px solid #ffffff24;border-radius:10px;background:#ffffff0a;color:#d7c5f0;cursor:pointer">Sign out</button><p class="fine">By continuing, you agree to use Eon Launcher responsibly. Never share your Discord password with anyone.</p><div class="status"><span class="dot"></span> <span id="statusText">LAUNCHER READY · DISCORD SIGN-IN CONNECTED</span></div></section>
 <footer><span>© EON LAUNCHER</span><span>DESIGNED FOR THE COMMUNITY</span></footer></main>
+<main id="dashboardView" class="dashboard" hidden>
+<div class="dash-heading"><div><div class="eyebrow">WELCOME TO EON</div><h1>Your legacy library.</h1><p id="welcomeText">Choose a build to get started.</p></div><button id="dashboardLogout" class="secondary-action" style="width:auto;margin:0">Sign out</button></div>
+<section class="build-card"><div class="build-art"><div class="season">FORTNITE LEGACY · CHAPTER 2</div><h2>Season 2</h2><div>THE AGENCY · MIDAS · THE SHADOW</div></div><div class="build-details"><div class="card-kicker">AVAILABLE BUILD</div><h2>Chapter 2 Season 2 — v12.60</h2><p>Download the authorized FortForge build to your PC. Choose where to save the build file; the launcher will show download progress.</p><div class="build-meta"><span>v12.60</span><span>UE4.24</span><span>PC BUILD</span></div><button id="downloadBuild" class="primary-action">↓ &nbsp; Download Build</button><button id="playBuild" class="secondary-action" disabled title="Play becomes available after we confirm the archive installation layout">Play — install setup required</button><div class="download-status" id="downloadStatus" role="status" aria-live="polite">Ready to download.</div><div class="progress-track"><div class="progress-fill" id="downloadProgress"></div></div></div></section>
+<div class="dash-bottom"><span>EON LAUNCHER</span><span>Build hosted by FortForge</span></div>
+</main>
 <script>
 const loginButton = document.getElementById("discordLogin");
 const message = document.getElementById("message");
 const statusText = document.getElementById("statusText");
 const logoutButton = document.getElementById("logoutButton");
+const loginView = document.getElementById("loginView");
+const dashboardView = document.getElementById("dashboardView");
+const dashboardLogout = document.getElementById("dashboardLogout");
+const downloadButton = document.getElementById("downloadBuild");
+const downloadStatus = document.getElementById("downloadStatus");
+const downloadProgress = document.getElementById("downloadProgress");
+const welcomeText = document.getElementById("welcomeText");
 function showMessage(text) {
   message.textContent = text;
   message.style.display = "block";
 }
 function setSignedIn(user) {
+  loginView.hidden = true;
+  dashboardView.hidden = false;
+  welcomeText.textContent = "Signed in as " + (user?.metadata?.global_name || user?.metadata?.name || "Discord user") + ". Choose your build below.";
   const name = user?.metadata?.global_name || user?.metadata?.name || user?.metadata?.full_name || "Discord user";
   loginButton.textContent = "Signed in as " + name;
   loginButton.disabled = true;
@@ -31,6 +71,8 @@ function setSignedIn(user) {
   showMessage("You're signed in to Eon as " + name + ".");
 }
 function setSignedOut() {
+  dashboardView.hidden = true;
+  loginView.hidden = false;
   loginButton.innerHTML = '<span class="discord-mark">◉</span> Continue with Discord';
   loginButton.disabled = false;
   loginButton.style.opacity = "1";
@@ -46,6 +88,31 @@ loginButton.addEventListener("click", async () => {
     showMessage("Could not start sign-in: " + result.message + " Check the Eon redirect URL in Supabase Auth settings.");
     loginButton.disabled = false;
   }
+});
+dashboardLogout.addEventListener("click", async () => {
+  const result = await window.eonAuth.logout();
+  if (result.ok) setSignedOut();
+  else downloadStatus.textContent = "Sign out failed: " + result.message;
+});
+downloadButton.addEventListener("click", async () => {
+  downloadButton.disabled = true;
+  downloadStatus.textContent = "Connecting to FortForge…";
+  downloadProgress.style.width = "0%";
+  const result = await window.eonBuild.download();
+  downloadButton.disabled = false;
+  if (result.ok) downloadStatus.textContent = "Download complete. Saved to " + result.filePath;
+  else if (result.cancelled) downloadStatus.textContent = "Download cancelled.";
+  else downloadStatus.textContent = "Download failed: " + result.message;
+});
+window.eonBuild.onProgress((progress) => {
+  if (progress.status === "connecting") downloadStatus.textContent = "Connecting to FortForge…";
+  else if (progress.status === "downloading") {
+    const mb = value => (value / 1024 / 1024).toFixed(1);
+    const totalText = progress.total ? " of " + mb(progress.total) + " MB" : "";
+    downloadStatus.textContent = "Downloading: " + mb(progress.received) + " MB" + totalText + (progress.percent === null ? "" : " (" + progress.percent + "%)");
+    if (progress.percent !== null) downloadProgress.style.width = progress.percent + "%";
+  } else if (progress.status === "complete") downloadProgress.style.width = "100%";
+  else if (progress.status === "error") downloadStatus.textContent = "Download failed: " + progress.message;
 });
 logoutButton.addEventListener("click", async () => {
   const result = await window.eonAuth.logout();
