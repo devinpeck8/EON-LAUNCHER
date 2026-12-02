@@ -104,7 +104,7 @@ function safeFilenameFromHeader(value) {
   const plain = value.match(/filename="?([^";]+)"?/i);
   let name = utf8 ? decodeURIComponent(utf8[1]) : (plain ? plain[1] : null);
   if (!name) return null;
-  name = path.basename(name).replace(/[<>:"/\\\\|?*]/g, "_").slice(0, 180);
+  name = path.basename(name).replace(/[<>:"|?*]/g, "_").slice(0, 180);
   return name || null;
 }
 
