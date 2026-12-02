@@ -1,13 +1,16 @@
-const { app, BrowserWindow, shell, ipcMain } = require("electron");
+const { app, BrowserWindow, shell, ipcMain, dialog } = require("electron");
 const path = require("node:path");
 const http = require("node:http");
+const fs = require("node:fs");
+const { Readable, Transform } = require("node:stream");
+const { pipeline } = require("node:stream/promises");
 const { createClient } = require("@supabase/supabase-js");
 
 const SUPABASE_URL = "https://psliqrenbdbwhdymaddr.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_mkm2AnvBv7gs0qj75SaLrA_ookWnBZV";
 const CALLBACK_URL = "http://127.0.0.1:54321/auth/callback";
+const BUILD_DOWNLOAD_URL = "https://dl.fortforge.co.uk/download/27f3d296-c0a4-4dbb-bd8d-13471c80c393/build";
 
-// PKCE verifier is kept in this process only; the public key is not a secret.
 const authStorage = new Map();
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
@@ -25,10 +28,14 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
 
 let mainWindow;
 let callbackServer;
-let authReady = false;
+let activeDownload = false;
 
 function sendAuth(payload) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("auth:state", payload);
+}
+
+function sendBuildProgress(payload) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("build:progress", payload);
 }
 
 function startCallbackServer() {
@@ -90,6 +97,68 @@ async function createWindow() {
     else sendAuth({ status: "signed_out" });
   });
 }
+
+function safeFilenameFromHeader(value) {
+  if (!value) return null;
+  const utf8 = value.match(/filename\*=UTF-8''([^;]+)/i);
+  const plain = value.match(/filename="?([^";]+)"?/i);
+  let name = utf8 ? decodeURIComponent(utf8[1]) : (plain ? plain[1] : null);
+  if (!name) return null;
+  name = path.basename(name).replace(/[<>:"/\\\\|?*]/g, "_").slice(0, 180);
+  return name || null;
+}
+
+ipcMain.handle("build:download", async () => {
+  if (activeDownload) return { ok: false, message: "A build download is already running." };
+  activeDownload = true;
+  let outputPath;
+  try {
+    sendBuildProgress({ status: "connecting", received: 0, total: 0, percent: 0 });
+    const response = await fetch(BUILD_DOWNLOAD_URL, { redirect: "follow" });
+    if (!response.ok) throw new Error("The build server returned HTTP " + response.status + ".");
+    const contentType = (response.headers.get("content-type") || "").toLowerCase();
+    if (contentType.includes("text/html")) throw new Error("The server returned a webpage instead of the build file. Check that this is the direct download link.");
+    if (!response.body) throw new Error("The build server did not provide a downloadable file.");
+
+    const suggestedName = safeFilenameFromHeader(response.headers.get("content-disposition")) || "Eon-Chapter-2-Season-2-v12.60.zip";
+    const choice = await dialog.showSaveDialog(mainWindow, {
+      title: "Save Chapter 2 Season 2 build",
+      defaultPath: path.join(app.getPath("downloads"), suggestedName),
+      buttonLabel: "Save build"
+    });
+    if (choice.canceled || !choice.filePath) {
+      await response.body.cancel();
+      sendBuildProgress({ status: "cancelled", received: 0, total: 0, percent: 0 });
+      return { ok: false, cancelled: true };
+    }
+
+    outputPath = choice.filePath;
+    const total = Number(response.headers.get("content-length")) || 0;
+    let received = 0;
+    sendBuildProgress({ status: "downloading", received: 0, total, percent: 0 });
+    const meter = new Transform({
+      transform(chunk, encoding, callback) {
+        received += chunk.length;
+        sendBuildProgress({
+          status: "downloading", received, total,
+          percent: total ? Math.min(100, Math.round(received / total * 100)) : null
+        });
+        callback(null, chunk);
+      }
+    });
+    await pipeline(Readable.fromWeb(response.body), meter, fs.createWriteStream(outputPath));
+    sendBuildProgress({ status: "complete", received, total, percent: 100, filePath: outputPath });
+    return { ok: true, filePath: outputPath };
+  } catch (error) {
+    if (outputPath) {
+      try { fs.rmSync(outputPath, { force: true }); } catch {}
+    }
+    sendBuildProgress({ status: "error", message: error.message || "Build download failed." });
+    return { ok: false, message: error.message || "Build download failed." };
+  } finally {
+    activeDownload = false;
+  }
+});
 
 ipcMain.handle("auth:login", async () => {
   try {
