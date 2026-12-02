@@ -10,6 +10,58 @@ footer{grid-column:1/-1;color:#6f657b;font-size:10px;letter-spacing:1.3px;margin
 </style></head><body>
 <header><div class="brand"><img src="../assets/eon-icon.svg" alt="Eon icon"><div>EON <span>LAUNCHER</span></div></div><div class="top-note">FORTNITE LEGACY · WINDOWS</div></header>
 <main><section class="hero"><div class="eyebrow">YOUR NEXT ERA STARTS HERE</div><h1>Return to the<br><span>drop zone.</span></h1><p>Your home for Fortnite legacy builds. Sign in with your community account and keep your launcher access in one place.</p><div class="features"><span>Community access</span><span>Legacy builds</span><span>Built for PC</span></div></section>
-<section class="login-card"><img class="card-icon" src="../assets/eon-icon.svg" alt="Eon Launcher icon"><div class="card-kicker">WELCOME BACK</div><h2>Sign in to Eon</h2><p class="card-copy">Continue with Discord to access your Eon Launcher account. Account approval and build access will be handled securely by the Eon service.</p><button class="discord" id="discordLogin" type="button"><span class="discord-mark">◉</span> Continue with Discord</button><a class="community-link" href="https://discord.gg/zUN8kRsAx4" target="_blank" rel="noopener noreferrer">Join the Eon Discord Community ↗</a><div class="message" id="message" role="status">Discord sign-in is not connected yet. The secure Eon authentication service must be configured before public users can log in.</div><p class="fine">By continuing, you agree to use Eon Launcher responsibly. Never share your Discord password with anyone.</p><div class="status"><span class="dot"></span> LAUNCHER READY · AUTH SERVICE PENDING</div></section>
+<section class="login-card"><img class="card-icon" src="../assets/eon-icon.svg" alt="Eon Launcher icon"><div class="card-kicker">WELCOME BACK</div><h2>Sign in to Eon</h2><p class="card-copy">Continue with Discord to access your Eon Launcher account. Account approval and build access will be handled securely by the Eon service.</p><button class="discord" id="discordLogin" type="button"><span class="discord-mark">◉</span> Continue with Discord</button><a class="community-link" href="https://discord.gg/zUN8kRsAx4" target="_blank" rel="noopener noreferrer">Join the Eon Discord Community ↗</a><div class="message" id="message" role="status" aria-live="polite"></div><button id="logoutButton" type="button" style="display:none;width:100%;margin-top:10px;padding:11px;border:1px solid #ffffff24;border-radius:10px;background:#ffffff0a;color:#d7c5f0;cursor:pointer">Sign out</button><p class="fine">By continuing, you agree to use Eon Launcher responsibly. Never share your Discord password with anyone.</p><div class="status"><span class="dot"></span> <span id="statusText">LAUNCHER READY · DISCORD SIGN-IN CONNECTED</span></div></section>
 <footer><span>© EON LAUNCHER</span><span>DESIGNED FOR THE COMMUNITY</span></footer></main>
-<script>document.getElementById("discordLogin").addEventListener("click",()=>{const m=document.getElementById("message");m.style.display="block";m.scrollIntoView({behavior:"smooth",block:"nearest"});});</script></body></html>
+<script>
+const loginButton = document.getElementById("discordLogin");
+const message = document.getElementById("message");
+const statusText = document.getElementById("statusText");
+const logoutButton = document.getElementById("logoutButton");
+function showMessage(text) {
+  message.textContent = text;
+  message.style.display = "block";
+}
+function setSignedIn(user) {
+  const name = user?.metadata?.global_name || user?.metadata?.name || user?.metadata?.full_name || "Discord user";
+  loginButton.textContent = "Signed in as " + name;
+  loginButton.disabled = true;
+  loginButton.style.opacity = ".75";
+  logoutButton.style.display = "block";
+  statusText.textContent = "DISCORD ACCOUNT CONNECTED";
+  showMessage("You're signed in to Eon as " + name + ".");
+}
+function setSignedOut() {
+  loginButton.innerHTML = '<span class="discord-mark">◉</span> Continue with Discord';
+  loginButton.disabled = false;
+  loginButton.style.opacity = "1";
+  logoutButton.style.display = "none";
+  statusText.textContent = "LAUNCHER READY · DISCORD SIGN-IN CONNECTED";
+  message.style.display = "none";
+}
+loginButton.addEventListener("click", async () => {
+  loginButton.disabled = true;
+  showMessage("Opening Discord securely in your browser…");
+  const result = await window.eonAuth.login();
+  if (!result.ok) {
+    showMessage("Could not start sign-in: " + result.message + " Check the Eon redirect URL in Supabase Auth settings.");
+    loginButton.disabled = false;
+  }
+});
+logoutButton.addEventListener("click", async () => {
+  const result = await window.eonAuth.logout();
+  if (result.ok) setSignedOut();
+  else showMessage("Sign out failed: " + result.message);
+});
+window.eonAuth.onState((state) => {
+  if (state.status === "signed_in") setSignedIn(state.user);
+  else if (state.status === "signed_out") setSignedOut();
+  else if (state.status === "error") {
+    showMessage("Discord sign-in failed: " + state.message);
+    loginButton.disabled = false;
+  }
+});
+window.eonAuth.getSession().then((session) => {
+  if (session.signedIn) setSignedIn(session.user);
+  else setSignedOut();
+}).catch(() => setSignedOut());
+</script></body></html>
