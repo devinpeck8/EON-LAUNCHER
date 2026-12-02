@@ -5,7 +5,7 @@ Eon Launcher is an Electron-based Windows launcher shell. The repository include
 ## Build the Windows installer
 
 1. Open the repository's **Actions** tab.
-2. Select **Build Project Era for Windows**.
+2. Select **Build Eon Launcher for Windows**.
 3. Select **Run workflow** and confirm **Run workflow**.
 4. When the run completes, open it and download the `Eon-Launcher-Windows-Installer` artifact. The ZIP contains the setup EXE.
 
