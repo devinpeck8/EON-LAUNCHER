@@ -1,4 +1,4 @@
-name: Build Project Era for Windows
+name: Build Eon Launcher for Windows
 
 on:
   workflow_dispatch:
@@ -26,7 +26,7 @@ jobs:
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Project-Era-Windows-Installer
+          name: Eon-Launcher-Windows-Installer
           path: dist/*.exe
           if-no-files-found: error
       - name: Attach installer to tagged release
