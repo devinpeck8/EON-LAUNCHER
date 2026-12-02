@@ -1,5 +1,15 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
+contextBridge.exposeInMainWorld("eonBuild", {
+  download: () => ipcRenderer.invoke("build:download"),
+  onProgress: (callback) => {
+    if (typeof callback !== "function") return () => {};
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("build:progress", listener);
+    return () => ipcRenderer.removeListener("build:progress", listener);
+  }
+});
+
 contextBridge.exposeInMainWorld("eonAuth", {
   login: () => ipcRenderer.invoke("auth:login"),
   getSession: () => ipcRenderer.invoke("auth:get-session"),
