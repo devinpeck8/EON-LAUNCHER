@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("eonBuild", {
   download: () => ipcRenderer.invoke("build:download"),
+  import: () => ipcRenderer.invoke("build:import"),
+  getImported: () => ipcRenderer.invoke("build:get-imported"),
   onProgress: (callback) => {
     if (typeof callback !== "function") return () => {};
     const listener = (_event, payload) => callback(payload);
