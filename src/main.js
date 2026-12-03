@@ -162,6 +162,31 @@ ipcMain.handle("build:import", async () => {
   return { ok: true, folder, executable };
 });
 
+function getEpicLaunchArguments() {
+  // Epic's documented third-party launcher handoff supplies a short-lived
+  // exchange code on Eon's own command line. Never manufacture or persist it.
+  const allowed = new Set([
+    "AUTH_LOGIN", "AUTH_PASSWORD", "AUTH_TYPE", "epicapp", "epicenv",
+    "epicusername", "epicuserid", "epiclocale", "epicovt",
+    "epicsandboxid", "epicdeploymentid"
+  ]);
+  const values = new Map();
+  for (const arg of process.argv.slice(1)) {
+    const match = arg.match(/^-?([a-z][a-z0-9_]*)=(.*)$/i);
+    if (!match) continue;
+    const key = match[1];
+    if (allowed.has(key)) values.set(key.toLowerCase(), match[2]);
+  }
+  const exchangeCode = values.get("auth_password");
+  const authType = (values.get("auth_type") || "").toLowerCase();
+  if (!exchangeCode || authType !== "exchangecode") return null;
+  const args = [];
+  for (const [key, value] of values) {
+    if (value) args.push("-" + key + "=" + value);
+  }
+  return args;
+}
+
 ipcMain.handle("build:play", async () => {
   const saved = readImportedBuild();
   if (!saved || !saved.executable) {
@@ -172,9 +197,19 @@ ipcMain.handle("build:play", async () => {
       !fs.existsSync(executable) || !fs.statSync(executable).isFile()) {
     return { ok: false, message: "The saved Fortnite executable is missing or invalid. Import the build folder again." };
   }
+
+  const epicArgs = getEpicLaunchArguments();
+  if (!epicArgs) {
+    return {
+      ok: false,
+      needsEpicHandoff: true,
+      message: "Epic login handoff is missing. Eon was not started by an Epic Games Launcher integration, so it has no valid one-time exchange code to pass to Fortnite. Sign-in to Epic alone is not enough. Eon will not invent or reuse a token."
+    };
+  }
+
   try {
     await new Promise((resolve, reject) => {
-      const child = spawn(executable, [], {
+      const child = spawn(executable, epicArgs, {
         cwd: path.dirname(executable),
         detached: true,
         stdio: "ignore",
@@ -184,7 +219,7 @@ ipcMain.handle("build:play", async () => {
       child.once("spawn", resolve);
       child.unref();
     });
-    return { ok: true };
+    return { ok: true, authenticatedLaunchRequested: true };
   } catch (error) {
     return { ok: false, message: error.message || "Windows could not start the Fortnite client." };
   }
