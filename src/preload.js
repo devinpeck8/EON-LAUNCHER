@@ -24,3 +24,7 @@ contextBridge.exposeInMainWorld("eonAuth", {
     return () => ipcRenderer.removeListener("auth:state", listener);
   }
 });
+
+contextBridge.exposeInMainWorld("eonBackend", {
+  status: () => ipcRenderer.invoke("backend:status")
+});
