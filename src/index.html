@@ -10,6 +10,7 @@ main{min-height:calc(100vh - 76px);display:grid;grid-template-columns:1.1fr .9fr
 .dashboard{display:block;max-width:1180px;margin:auto;padding:48px 34px;min-height:calc(100vh - 76px)}
 .dashboard[hidden]{display:none}
 .dash-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:30px}
+.backend-panel{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;margin:-10px 0 22px;border:1px solid #ffffff20;border-radius:14px;background:#171221;color:#cfc3db;font-size:12px}.backend-state{display:flex;align-items:center;gap:9px}.backend-indicator{width:9px;height:9px;border-radius:50%;background:#8b8295}.backend-indicator.online{background:#55d98a;box-shadow:0 0 10px #55d98a88}.backend-indicator.offline{background:#ff6b78}.backend-refresh{border:1px solid #ffffff25;background:#ffffff0b;color:#e8dcf7;padding:8px 12px;border-radius:8px;cursor:pointer}.backend-detail{display:block;color:#958aa3;margin-top:5px}
 .dash-heading h1{font-size:36px;margin:0;letter-spacing:-1.2px}
 .dash-heading p{color:#a99fb5;margin:8px 0 0}
 .build-card{display:grid;grid-template-columns:1fr 1fr;gap:28px;padding:28px;border:1px solid #ffffff20;border-radius:22px;background:linear-gradient(145deg,#21182fef,#15101fee);box-shadow:0 25px 70px #0006}
@@ -39,6 +40,7 @@ footer{grid-column:1/-1;color:#6f657b;font-size:10px;letter-spacing:1.3px;margin
 <footer><span>© EON LAUNCHER</span><span>DESIGNED FOR THE COMMUNITY</span></footer></main>
 <main id="dashboardView" class="dashboard" hidden>
 <div class="dash-heading"><div><div class="eyebrow">WELCOME TO EON</div><h1>Your legacy library.</h1><p id="welcomeText">Choose a build to get started.</p></div><button id="dashboardLogout" class="secondary-action" style="width:auto;margin:0">Sign out</button></div>
+<section class="backend-panel" aria-live="polite"><div><div class="backend-state"><span class="backend-indicator" id="backendIndicator"></span><strong id="backendTitle">Checking Eon backend…</strong></div><span class="backend-detail" id="backendDetail">Looking for the local service at 127.0.0.1:3210</span></div><button class="backend-refresh" id="backendRefresh" type="button">Refresh status</button></section>
 <section class="build-card"><div class="build-art"><div class="season">FORTNITE LEGACY · CHAPTER 2</div><h2>Season 2</h2><div>THE AGENCY · MIDAS · THE SHADOW</div></div><div class="build-details"><div class="card-kicker">AVAILABLE BUILD</div><h2>Chapter 2 Season 2 — v12.60</h2><p>Download the authorized FortForge build to your PC. Choose where to save the build file; the launcher will show download progress.</p><div class="build-meta"><span>v12.60</span><span>UE4.24</span><span>PC BUILD</span></div><button id="downloadBuild" class="primary-action">↓ &nbsp; Download Build</button><button id="importBuild" class="secondary-action">＋ &nbsp; Import Existing Build Folder</button><button id="playBuild" class="primary-action" disabled style="margin-top:10px">▶ &nbsp; Play v12.60</button><div class="download-status" id="downloadStatus" role="status" aria-live="polite">Ready to download.</div><div class="progress-track"><div class="progress-fill" id="downloadProgress"></div></div></div></section>
 <div class="dash-bottom"><span>EON LAUNCHER</span><span>Build hosted by FortForge</span></div>
 </main>
@@ -56,6 +58,41 @@ const playButton = document.getElementById("playBuild");
 const downloadStatus = document.getElementById("downloadStatus");
 const downloadProgress = document.getElementById("downloadProgress");
 const welcomeText = document.getElementById("welcomeText");
+const backendIndicator = document.getElementById("backendIndicator");
+const backendTitle = document.getElementById("backendTitle");
+const backendDetail = document.getElementById("backendDetail");
+const backendRefresh = document.getElementById("backendRefresh");
+async function refreshBackendStatus() {
+  backendRefresh.disabled = true;
+  backendTitle.textContent = "Checking Eon backend…";
+  backendDetail.textContent = "Connecting to 127.0.0.1:3210";
+  backendIndicator.className = "backend-indicator";
+  try {
+    const status = await window.eonBackend.status();
+    if (!status.online) {
+      backendTitle.textContent = "Backend offline";
+      backendDetail.textContent = status.error || "Start the Eon backend on this PC, then refresh.";
+      backendIndicator.className = "backend-indicator offline";
+      return;
+    }
+    backendIndicator.className = "backend-indicator online";
+    backendTitle.textContent = "Eon backend online · v" + (status.version || "unknown");
+    let detail = "Fortnite build target " + (status.targetGameBuild || "unknown") + ". ";
+    if (status.account === "verified") detail += "Your Eon account is verified by the backend.";
+    else if (status.account === "sign_in_required") detail += "Sign in to verify your Eon account.";
+    else if (status.account === "session_rejected") detail += "Backend could not verify this session. Sign out and sign in again.";
+    else if (status.account === "unavailable") detail += status.accountMessage || "Account verification is unavailable.";
+    backendDetail.textContent = detail;
+  } catch (error) {
+    backendTitle.textContent = "Backend status unavailable";
+    backendDetail.textContent = error.message || "Could not check the backend.";
+    backendIndicator.className = "backend-indicator offline";
+  } finally {
+    backendRefresh.disabled = false;
+  }
+}
+backendRefresh.addEventListener("click", refreshBackendStatus);
+
 function showMessage(text) {
   message.textContent = text;
   message.style.display = "block";
@@ -63,6 +100,7 @@ function showMessage(text) {
 function setSignedIn(user) {
   loginView.hidden = true;
   dashboardView.hidden = false;
+  refreshBackendStatus();
   welcomeText.textContent = "Signed in as " + (user?.metadata?.global_name || user?.metadata?.name || "Discord user") + ". Choose your build below.";
   const name = user?.metadata?.global_name || user?.metadata?.name || user?.metadata?.full_name || "Discord user";
   loginButton.textContent = "Signed in as " + name;
