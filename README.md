@@ -1,32 +1,16 @@
 # Eon Launcher
 
-Eon Launcher is an Electron-based Windows launcher shell. The repository includes one GitHub Actions workflow that builds a Windows NSIS `.exe` installer.
+Eon Launcher is a multi-platform project. The existing Electron Windows launcher and its Windows installer workflow remain at the repository root. The iPhone/iPad application is maintained separately under `apps/ios` but shares this repository and the original Eon branding.
 
-## Build the Windows installer
+## Platforms
 
-1. Open the repository's **Actions** tab.
-2. Select **Build Eon Launcher for Windows**.
-3. Select **Run workflow** and confirm **Run workflow**.
-4. When the run completes, open it and download the `Eon-Launcher-Windows-Installer` artifact. The ZIP contains the setup EXE.
+- **Windows:** Existing Electron launcher. Build and release it using the existing **Build Eon Launcher for Windows** workflow in GitHub Actions.
+- **iOS / iPadOS:** Expo + React Native app in `apps/ios`. It is a standalone mobile app and does not require the Windows launcher to be running.
+- **Xbox:** Not implemented. Xbox will need its own supported app implementation and Microsoft developer/distribution access.
 
-The same workflow runs on pushes to `main`. To publish the installer in **Releases**, create and push a version tag, for example:
+## Build Windows
 
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
-
-The workflow attaches the EXE to that GitHub Release.
-
-## Current scope
-
-This first build is the desktop launcher shell and packaging pipeline. It is **not yet** the public Discord sign-in / owner approval system and it does not download or launch Fortnite builds yet. Those features require a deployed HTTPS authentication service and your own Discord Developer Portal application.
-
-Do not commit Discord client secrets, bot tokens, or other credentials. Store server credentials in the hosting provider's environment variables. A desktop application must never contain a Discord client secret or bot token.
-
-## Local development
-
-Requires Node.js and npm:
+Keep using the existing root-level commands:
 
 ```bash
 npm install
@@ -34,8 +18,37 @@ npm start
 npm run build
 ```
 
-The Windows installer is generated in `dist/`.
+The existing Windows GitHub Actions workflow is unchanged.
 
-## Build target
+## Build iOS / iPadOS
 
-The current workflow creates a Windows NSIS setup `.exe`. It does not create an MSI.
+Requirements: Node.js 22+, npm, an Expo account, and Apple signing credentials for device/App Store builds.
+
+```powershell
+cd apps/ios
+npm.cmd install
+npx.cmd eas-cli login
+npx.cmd eas-cli build:configure
+```
+
+For an internal device-test IPA:
+
+```powershell
+npx.cmd eas-cli build --platform ios --profile preview
+```
+
+For an App Store Connect IPA:
+
+```powershell
+npx.cmd eas-cli build --platform ios --profile production
+```
+
+EAS builds in the cloud; a Mac is not required for the cloud build. Apple Developer Program membership and signing/provisioning are required for a real-device distribution build. An internal ad hoc build also requires registering the target iPhone/iPad device with Apple provisioning. The EAS build must complete successfully before an IPA download is available.
+
+## Important game compatibility note
+
+The iOS launcher UI can run independently on iPhone and iPad. A Windows Fortnite `.exe` cannot run on iOS. Running a game on iOS requires a compatible iOS game client and a distribution method permitted by Apple and the game rights holder. The mobile launcher currently presents build information only; game authentication, downloads, and native game launching are not implemented.
+
+## Security
+
+Never commit private OAuth client secrets, bot tokens, Apple credentials, or signing certificates to this repository. Keep secrets in the appropriate provider's secure credential storage.
