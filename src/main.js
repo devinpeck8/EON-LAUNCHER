@@ -11,6 +11,7 @@ const SUPABASE_URL = "https://psliqrenbdbwhdymaddr.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_mkm2AnvBv7gs0qj75SaLrA_ookWnBZV";
 const CALLBACK_URL = "http://127.0.0.1:54321/auth/callback";
 const BUILD_DOWNLOAD_URL = "https://dl.fortforge.co.uk/download/27f3d296-c0a4-4dbb-bd8d-13471c80c393/build";
+const BACKEND_URL = "http://127.0.0.1:3210";
 
 const authStorage = new Map();
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
@@ -274,6 +275,45 @@ ipcMain.handle("build:download", async () => {
     return { ok: false, message: error.message || "Build download failed." };
   } finally {
     activeDownload = false;
+  }
+});
+
+
+ipcMain.handle("backend:status", async () => {
+  const result = { online: false, url: BACKEND_URL, service: null, version: null, targetGameBuild: null, services: null, account: null, error: null };
+  try {
+    const healthResponse = await fetch(BACKEND_URL + "/health", { signal: AbortSignal.timeout(4000), cache: "no-store" });
+    if (!healthResponse.ok) throw new Error("Backend returned HTTP " + healthResponse.status);
+    const health = await healthResponse.json();
+    result.online = health.status === "online";
+    result.service = health.service || "Eon Backend";
+    result.version = health.version || null;
+    result.targetGameBuild = health.targetGameBuild || null;
+    result.services = health.services || null;
+    if (!result.online) throw new Error("Backend did not report online status");
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    if (!data.session?.access_token) {
+      result.account = "sign_in_required";
+      return result;
+    }
+    const accountResponse = await fetch(BACKEND_URL + "/v1/me", {
+      headers: { authorization: "Bearer " + data.session.access_token },
+      signal: AbortSignal.timeout(8000),
+      cache: "no-store"
+    });
+    const accountData = await accountResponse.json().catch(() => ({}));
+    if (!accountResponse.ok) {
+      result.account = accountResponse.status === 401 ? "session_rejected" : "unavailable";
+      result.accountMessage = accountData.error || "Backend account verification failed";
+      return result;
+    }
+    result.account = "verified";
+    result.accountUser = accountData.user || null;
+    return result;
+  } catch (error) {
+    result.error = error.message || "Could not reach the local Eon backend";
+    return result;
   }
 });
 
