@@ -143,7 +143,8 @@ async function route(req, res) {
       status: "online",
       version: "0.1.0",
       targetGameBuild: "12.60",
-      services: { accounts: "configured-by-environment", parties: "available", matchmaking: "queue-registry-only", gameServer: "not-implemented" },\n      epicOnlineServices: { configuration: eosConfigured ? "credentials-configured" : eosPartiallyConfigured ? "incomplete-configuration" : "not-configured", authentication: "not-integrated" },
+      services: { accounts: "configured-by-environment", parties: "available", matchmaking: "queue-registry-only", gameServer: "not-implemented" },
+      epicOnlineServices: { configuration: eosConfigured ? "credentials-configured" : eosPartiallyConfigured ? "incomplete-configuration" : "not-configured", authentication: "not-integrated" },
       timestamp: new Date().toISOString()
     });
   }
@@ -238,7 +239,8 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(port, host, () => {
   console.log(`Eon 12.60 backend listening on http://${host}:${port}`);
-  console.log("EOS configuration:", eosConfigured ? "present (secret hidden)" : eosPartiallyConfigured ? "incomplete" : "not configured");\n  console.log("EOS SDK authentication and Fortnite v12.60 game-server protocol are not implemented.");
+  console.log("EOS configuration:", eosConfigured ? "present (secret hidden)" : eosPartiallyConfigured ? "incomplete" : "not configured");
+  console.log("EOS SDK authentication and Fortnite v12.60 game-server protocol are not implemented.");
 });
 
 function shutdown() {
