@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Eon Launcher",
+    "slug": "eon-launcher-ios",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "scheme": "eonlauncher",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.eonlauncher.ios"
+    },
+    "plugins": [],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "icon": "./assets/eon-icon.png",
+    "splash": {
+      "image": "./assets/eon-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#090711"
+    }
+  }
+}
