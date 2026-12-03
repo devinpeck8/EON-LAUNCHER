@@ -124,7 +124,7 @@ playButton.addEventListener("click", async () => {
   const result = await window.eonBuild.play();
   playButton.disabled = false;
   if (result.ok) downloadStatus.textContent = "Epic-authenticated launch requested. The imported v12.60 client still needs a compatible backend and game services.";
-  else downloadStatus.textContent = "(result.needsEpicHandoff ? "Login required: " : "Could not launch Fortnite: ") + result.message;
+  else downloadStatus.textContent = (result.needsEpicHandoff ? "Login required: " : "Could not launch Fortnite: ") + result.message;
 });
 downloadButton.addEventListener("click", async () => {
   downloadButton.disabled = true;
