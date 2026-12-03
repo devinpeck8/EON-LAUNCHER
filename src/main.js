@@ -1,4 +1,5 @@
 const { app, BrowserWindow, shell, ipcMain, dialog } = require("electron");
+const { spawn } = require("node:child_process");
 const path = require("node:path");
 const http = require("node:http");
 const fs = require("node:fs");
@@ -159,6 +160,34 @@ ipcMain.handle("build:import", async () => {
   fs.mkdirSync(path.dirname(importedBuildFile), { recursive: true });
   fs.writeFileSync(importedBuildFile, JSON.stringify(saved, null, 2), "utf8");
   return { ok: true, folder, executable };
+});
+
+ipcMain.handle("build:play", async () => {
+  const saved = readImportedBuild();
+  if (!saved || !saved.executable) {
+    return { ok: false, message: "Import the extracted Fortnite v12.60 build folder first." };
+  }
+  const executable = path.resolve(saved.executable);
+  if (path.basename(executable).toLowerCase() !== "fortniteclient-win64-shipping.exe" ||
+      !fs.existsSync(executable) || !fs.statSync(executable).isFile()) {
+    return { ok: false, message: "The saved Fortnite executable is missing or invalid. Import the build folder again." };
+  }
+  try {
+    await new Promise((resolve, reject) => {
+      const child = spawn(executable, [], {
+        cwd: path.dirname(executable),
+        detached: true,
+        stdio: "ignore",
+        windowsHide: false
+      });
+      child.once("error", reject);
+      child.once("spawn", resolve);
+      child.unref();
+    });
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, message: error.message || "Windows could not start the Fortnite client." };
+  }
 });
 
 ipcMain.handle("build:download", async () => {
