@@ -10,6 +10,17 @@ const host = process.env.HOST || "127.0.0.1";
 const port = Number(process.env.PORT || 3210);
 const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
 const supabaseKey = process.env.SUPABASE_ANON_KEY || "";
+const eosConfig = {
+  productId: process.env.EOS_PRODUCT_ID || "",
+  sandboxId: process.env.EOS_SANDBOX_ID || "",
+  deploymentId: process.env.EOS_DEPLOYMENT_ID || "",
+  clientId: process.env.EOS_CLIENT_ID || "",
+  clientSecret: process.env.EOS_CLIENT_SECRET || ""
+};
+const eosFields = Object.values(eosConfig);
+const eosConfigured = eosFields.every(Boolean) &&
+  eosConfig.clientSecret !== "PASTE_YOUR_REGENERATED_SECRET_HERE";
+const eosPartiallyConfigured = eosFields.some(Boolean) && !eosConfigured;
 const dataFile = path.resolve(root, process.env.DATA_FILE || "./data/eon-state.json");
 const MAX_BODY = 16 * 1024;
 const PARTY_LIMIT = 4;
@@ -132,7 +143,7 @@ async function route(req, res) {
       status: "online",
       version: "0.1.0",
       targetGameBuild: "12.60",
-      services: { accounts: "configured-by-environment", parties: "available", matchmaking: "queue-registry-only", gameServer: "not-implemented" },
+      services: { accounts: "configured-by-environment", parties: "available", matchmaking: "queue-registry-only", gameServer: "not-implemented" },\n      epicOnlineServices: { configuration: eosConfigured ? "credentials-configured" : eosPartiallyConfigured ? "incomplete-configuration" : "not-configured", authentication: "not-integrated" },
       timestamp: new Date().toISOString()
     });
   }
@@ -227,7 +238,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(port, host, () => {
   console.log(`Eon 12.60 backend listening on http://${host}:${port}`);
-  console.log("Game-server protocol and playable matches are not implemented yet.");
+  console.log("EOS configuration:", eosConfigured ? "present (secret hidden)" : eosPartiallyConfigured ? "incomplete" : "not configured");\n  console.log("EOS SDK authentication and Fortnite v12.60 game-server protocol are not implemented.");
 });
 
 function shutdown() {
