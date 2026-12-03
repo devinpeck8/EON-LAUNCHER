@@ -1,0 +1,13 @@
+{
+  "name": "eon-1260-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Original Eon account, party and matchmaking-service foundation for Fortnite v12.60 community testing.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test"
+  }
+}
