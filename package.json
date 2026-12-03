@@ -1,6 +1,6 @@
 {
   "name": "eon-launcher",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Eon Launcher - Fortnite legacy launcher",
   "main": "src/main.js",
   "author": "Eon Launcher",
