@@ -35,3 +35,44 @@ jobs:
         with:
           files: dist/*.exe
           generate_release_notes: true
+
+  build-ios:
+    name: Build unsigned iOS/iPadOS IPA
+    runs-on: macos-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install iOS app dependencies
+        working-directory: apps/ios
+        run: npm install
+      - name: Generate iOS project
+        working-directory: apps/ios
+        run: npx expo prebuild --platform ios --no-install --clean
+      - name: Install CocoaPods dependencies
+        working-directory: apps/ios/ios
+        run: pod install
+      - name: Build unsigned device app
+        working-directory: apps/ios
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORKSPACE="$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)"
+          if [ -z "$WORKSPACE" ]; then echo 'Xcode workspace was not generated.'; exit 1; fi
+          SCHEME="$(xcodebuild -list -json -workspace "$WORKSPACE" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["workspace"]["schemes"][0])')"
+          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' build
+          APP_PATH="$(find build/ios/Build/Products/Release-iphoneos -maxdepth 1 -type d -name '*.app' -print -quit)"
+          if [ -z "$APP_PATH" ]; then echo 'The iOS .app bundle was not produced.'; exit 1; fi
+          mkdir -p build/ipa/Payload
+          cp -R "$APP_PATH" build/ipa/Payload/
+          cd build/ipa
+          zip -qry ../../Eon-Launcher-iOS-Unsigned.ipa Payload
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Eon-Launcher-iOS-Unsigned-IPA
+          path: apps/ios/Eon-Launcher-iOS-Unsigned.ipa
+          if-no-files-found: error
