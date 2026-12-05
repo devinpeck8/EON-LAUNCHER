@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, ipcMain, dialog } = require("electron");
+const { app, BrowserWindow, shell, ipcMain, dialog, safeStorage } = require("electron");
 const { spawn } = require("node:child_process");
 const path = require("node:path");
 const http = require("node:http");
@@ -15,8 +15,32 @@ const GAME_BUILD = "12905909";
 const GAME_BUILD_LABEL = "Fortnite Chapter 2 Season 2 v12.41";
 const BUILD_DOWNLOAD_URL = "https://dl.fortforge.co.uk/t/6e3109652dcea73e05ca454af47f7e2023e4d5c3d8410845";
 const BACKEND_URL = "http://192.168.86.119:5555";
+const EON_PROFILE_API_URL = process.env.EON_PROFILE_API_URL || "http://192.168.86.119:3210";
 
 const authStorage = new Map();
+const authStorageFile = path.join(app.getPath("userData"), "supabase-auth.enc");
+
+async function loadAuthStorage() {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return;
+    const encrypted = await fs.promises.readFile(authStorageFile);
+    const entries = JSON.parse(safeStorage.decryptString(encrypted));
+    if (Array.isArray(entries)) {
+      for (const [key, value] of entries) if (typeof key === "string" && typeof value === "string") authStorage.set(key, value);
+    }
+  } catch {}
+}
+
+async function persistAuthStorage() {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return;
+    const encrypted = safeStorage.encryptString(JSON.stringify([...authStorage.entries()]));
+    await fs.promises.mkdir(path.dirname(authStorageFile), { recursive: true });
+    await fs.promises.writeFile(authStorageFile, encrypted);
+  } catch (error) {
+    console.error("[Eon auth] Could not persist encrypted session:", error.message);
+  }
+}
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
     flowType: "pkce",
@@ -25,8 +49,8 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     detectSessionInUrl: false,
     storage: {
       getItem: async (key) => authStorage.get(key) ?? null,
-      setItem: async (key, value) => { authStorage.set(key, value); },
-      removeItem: async (key) => { authStorage.delete(key); }
+      setItem: async (key, value) => { authStorage.set(key, value); await persistAuthStorage(); },
+      removeItem: async (key) => { authStorage.delete(key); await persistAuthStorage(); }
     }
   }
 });
@@ -346,6 +370,41 @@ ipcMain.handle("auth:get-session", async () => {
   } : null };
 });
 
+ipcMain.handle("profile:get", async () => {
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session?.access_token) return { ok: false, message: "Sign in with Discord first." };
+  try {
+    const response = await fetch(EON_PROFILE_API_URL + "/v1/profile", {
+      headers: { authorization: "Bearer " + data.session.access_token },
+      signal: AbortSignal.timeout(8000),
+      cache: "no-store"
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "EON profile service returned HTTP " + response.status);
+    return { ok: true, profile: payload.profile, serviceUrl: EON_PROFILE_API_URL };
+  } catch (error) {
+    return { ok: false, message: error.message || "Could not load your EON player profile." };
+  }
+});
+
+ipcMain.handle("profile:save-locker", async (_event, locker) => {
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session?.access_token) return { ok: false, message: "Sign in with Discord first." };
+  try {
+    const response = await fetch(EON_PROFILE_API_URL + "/v1/profile/locker", {
+      method: "PATCH",
+      headers: { authorization: "Bearer " + data.session.access_token, "content-type": "application/json" },
+      body: JSON.stringify({ locker }),
+      signal: AbortSignal.timeout(8000)
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "EON profile service returned HTTP " + response.status);
+    return { ok: true, profile: payload.profile };
+  } catch (error) {
+    return { ok: false, message: error.message || "Could not save your locker." };
+  }
+});
+
 ipcMain.handle("auth:logout", async () => {
   const { error } = await supabase.auth.signOut();
   if (error) return { ok: false, message: error.message };
@@ -354,6 +413,7 @@ ipcMain.handle("auth:logout", async () => {
 });
 
 app.whenReady().then(async () => {
+  await loadAuthStorage();
   await createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
