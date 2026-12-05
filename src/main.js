@@ -194,31 +194,6 @@ ipcMain.handle("build:import", async () => {
   return { ok: true, folder, executable };
 });
 
-function getEpicLaunchArguments() {
-  // Epic's documented third-party launcher handoff supplies a short-lived
-  // exchange code on Eon's own command line. Never manufacture or persist it.
-  const allowed = new Set([
-    "AUTH_LOGIN", "AUTH_PASSWORD", "AUTH_TYPE", "epicapp", "epicenv",
-    "epicusername", "epicuserid", "epiclocale", "epicovt",
-    "epicsandboxid", "epicdeploymentid"
-  ]);
-  const values = new Map();
-  for (const arg of process.argv.slice(1)) {
-    const match = arg.match(/^-?([a-z][a-z0-9_]*)=(.*)$/i);
-    if (!match) continue;
-    const key = match[1];
-    if (allowed.has(key)) values.set(key.toLowerCase(), match[2]);
-  }
-  const exchangeCode = values.get("auth_password");
-  const authType = (values.get("auth_type") || "").toLowerCase();
-  if (!exchangeCode || authType !== "exchangecode") return null;
-  const args = [];
-  for (const [key, value] of values) {
-    if (value) args.push("-" + key + "=" + value);
-  }
-  return args;
-}
-
 ipcMain.handle("build:play", async () => {
   const saved = readImportedBuild();
   if (!saved || !saved.executable) {
@@ -230,15 +205,13 @@ ipcMain.handle("build:play", async () => {
     return { ok: false, message: "The saved Fortnite executable is missing or invalid. Import the build folder again." };
   }
 
-  // Forward only a short-lived Epic exchange-code handoff if Epic supplied it
-  // when Eon was started. Eon must never create, request, store, or log credentials.
-  // Without that handoff this remains a local executable-start test only.
-  const epicArgs = getEpicLaunchArguments() || [];
-  const hasEpicHandoff = epicArgs.some((arg) => arg.toLowerCase().startsWith("-auth_password="));
+  // EON uses its own Discord-authenticated account and configured community backend.
+  // No Epic authentication or launcher handoff is requested or forwarded.
+  const gameArgs = [];
 
   try {
     await new Promise((resolve, reject) => {
-      const child = spawn(executable, epicArgs, {
+      const child = spawn(executable, gameArgs, {
         cwd: path.dirname(executable),
         detached: true,
         stdio: "ignore",
@@ -250,11 +223,9 @@ ipcMain.handle("build:play", async () => {
     });
     return {
       ok: true,
-      localTestMode: !hasEpicHandoff,
-      epicHandoffPassed: hasEpicHandoff,
-      message: hasEpicHandoff
-        ? "Fortnite was started with the Epic handoff supplied to Eon."
-        : "Fortnite was started without an Epic handoff. Online sign-in is not available in this launch."
+      localTestMode: true,
+      authProvider: "discord",
+      message: "Fortnite was started by Eon. Discord authenticates your Eon account; online game access requires the game client and Sirius backend to support EON authentication."
     };
   } catch (error) {
     return { ok: false, message: error.message || "Windows could not start the Fortnite client." };
