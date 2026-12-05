@@ -10,6 +10,7 @@ on:
       - "assets/**"
       - "scripts/**"
       - ".github/workflows/build-eon-v2.yml"
+      - ".github/workflows/publish-release.yml"
 
 permissions:
   contents: read
