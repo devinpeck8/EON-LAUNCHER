@@ -99,7 +99,7 @@ async function authenticate(req) {
     throw Object.assign(new Error("Backend is not configured: set SUPABASE_URL and SUPABASE_ANON_KEY"), { status: 503 });
   }
   const header = req.headers.authorization || "";
-  const match = /^Bearer\s+(.+)$/i.exec(header);
+  const match = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || "");
   if (!match) throw Object.assign(new Error("Sign-in required"), { status: 401 });
 
   const response = await fetch(supabaseUrl + "/auth/v1/user", {
@@ -143,7 +143,7 @@ function getOrCreateProfile(user) {
 
 function authenticateAdmin(req) {
   if (!adminToken) throw Object.assign(new Error("Admin rewards are disabled. Configure EON_ADMIN_TOKEN on the backend."), { status: 503 });
-  const match = /^Bearer\\s+(.+)$/i.exec(req.headers.authorization || "");
+  const match = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || "");
   if (!match) throw Object.assign(new Error("Admin authorization required"), { status: 401 });
   const supplied = Buffer.from(match[1]);
   const expected = Buffer.from(adminToken);
@@ -190,7 +190,7 @@ async function route(req, res) {
 
   if (!pathname.startsWith("/v1/")) return send(res, 404, { error: "Not found" });
 
-  const adminCosmeticMatch = /^\\/v1\\/admin\\/profiles\\/([0-9a-f-]+)\\/cosmetics$/i.exec(pathname);
+  const adminCosmeticMatch = /^\/v1\/admin\/profiles\/([0-9a-f-]+)\/cosmetics$/i.exec(pathname);
   if (adminCosmeticMatch) {
     if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
     authenticateAdmin(req);
