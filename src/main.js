@@ -14,7 +14,7 @@ const GAME_VERSION = "12.41";
 const GAME_BUILD = "12905909";
 const GAME_BUILD_LABEL = "Fortnite Chapter 2 Season 2 v12.41";
 const BUILD_DOWNLOAD_URL = "https://dl.fortforge.co.uk/t/6e3109652dcea73e05ca454af47f7e2023e4d5c3d8410845";
-const BACKEND_URL = "http://127.0.0.1:3210";
+const BACKEND_URL = "http://192.168.86.119:5555";
 
 const authStorage = new Map();
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
@@ -283,39 +283,36 @@ ipcMain.handle("build:download", async () => {
 
 
 ipcMain.handle("backend:status", async () => {
-  const result = { online: false, url: BACKEND_URL, service: null, version: null, targetGameBuild: null, services: null, account: null, error: null };
+  const result = {
+    online: false,
+    url: BACKEND_URL,
+    service: "Sirius Fortnite Backend",
+    version: null,
+    targetGameBuild: GAME_VERSION,
+    services: { versionApi: "not_checked", xmpp: "not_checked", matchmaker: "not_checked", gameplay: "not_verified" },
+    account: "not_checked",
+    error: null,
+    accountMessage: "This check confirms the Sirius version endpoint only. It does not verify Fortnite authentication or gameplay services."
+  };
   try {
-    const healthResponse = await fetch(BACKEND_URL + "/health", { signal: AbortSignal.timeout(4000), cache: "no-store" });
-    if (!healthResponse.ok) throw new Error("Backend returned HTTP " + healthResponse.status);
-    const health = await healthResponse.json();
-    result.online = health.status === "online";
-    result.service = health.service || "Eon Backend";
-    result.version = health.version || null;
-    result.targetGameBuild = health.targetGameBuild || null;
-    result.services = health.services || null;
-    if (!result.online) throw new Error("Backend did not report online status");
-    const { data, error } = await supabase.auth.getSession();
-    if (error) throw error;
-    if (!data.session?.access_token) {
-      result.account = "sign_in_required";
-      return result;
-    }
-    const accountResponse = await fetch(BACKEND_URL + "/v1/me", {
-      headers: { authorization: "Bearer " + data.session.access_token },
-      signal: AbortSignal.timeout(8000),
+    const response = await fetch(BACKEND_URL + "/fortnite/api/version", {
+      signal: AbortSignal.timeout(5000),
       cache: "no-store"
     });
-    const accountData = await accountResponse.json().catch(() => ({}));
-    if (!accountResponse.ok) {
-      result.account = accountResponse.status === 401 ? "session_rejected" : "unavailable";
-      result.accountMessage = accountData.error || "Backend account verification failed";
-      return result;
+    if (!response.ok) throw new Error("Sirius returned HTTP " + response.status);
+    const versionInfo = await response.json();
+    result.version = versionInfo.version || null;
+    result.targetGameBuild = versionInfo.cln || GAME_BUILD;
+    result.services.versionApi = "available";
+    result.online = versionInfo.app === "fortnite" &&
+      versionInfo.version === GAME_VERSION &&
+      String(versionInfo.cln) === GAME_BUILD;
+    if (!result.online) {
+      throw new Error("Sirius responded, but its Fortnite version/CL does not match Eon's target " + GAME_VERSION + " / " + GAME_BUILD + ".");
     }
-    result.account = "verified";
-    result.accountUser = accountData.user || null;
     return result;
   } catch (error) {
-    result.error = error.message || "Could not reach the local Eon backend";
+    result.error = error.message || "Could not reach the Sirius server";
     return result;
   }
 });
