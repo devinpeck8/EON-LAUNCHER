@@ -33,6 +33,14 @@ main{min-height:calc(100vh - 76px);display:grid;grid-template-columns:1.1fr .9fr
 .dash-bottom{display:flex;justify-content:space-between;gap:16px;color:#81768f;font-size:11px;margin-top:24px}
 @media(max-width:800px){.build-card{grid-template-columns:1fr}.dash-heading{align-items:flex-start;flex-direction:column}.dash-heading h1{font-size:29px}}
 footer{grid-column:1/-1;color:#6f657b;font-size:10px;letter-spacing:1.3px;margin-top:18px;display:flex;justify-content:space-between}@media(max-width:800px){main{grid-template-columns:1fr;gap:38px;padding-top:48px}.login-card{justify-self:start;max-width:100%}.top-note{display:none}footer{gap:10px;flex-wrap:wrap}}
+</style>
+<style>
+.profile-panel{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:20px 24px;margin:0 0 22px;border:1px solid #ffffff18;border-radius:16px;background:linear-gradient(120deg,#21182fdd,#15101fee)}
+.profile-panel h2{font-size:19px;margin:5px 0}.profile-panel p{margin:5px 0 0;color:#a99fb5;font-size:12px;line-height:1.5}
+.profile-count{min-width:125px;text-align:center;padding:12px 16px;border:1px solid #ffffff18;border-radius:12px;background:#ffffff08}
+.profile-count strong{display:block;font-size:24px;color:#d8b9ff}.profile-count span{display:block;color:#9f93ad;font-size:10px;letter-spacing:1px;margin-top:3px}
+.profile-refresh{border:1px solid #a879e8;border-radius:9px;background:#9b5cff18;color:#ddcaff;padding:10px 13px;cursor:pointer;font-weight:700}
+@media(max-width:650px){.profile-panel{align-items:flex-start;flex-wrap:wrap}.profile-count{min-width:100px}}
 </style></head><body>
 <header><div class="brand"><img src="../assets/eon-icon.svg" alt="Eon icon"><div>EON <span>LAUNCHER</span></div></div><div class="top-note">FORTNITE LEGACY · WINDOWS</div></header>
 <main id="loginView"><section class="hero"><div class="eyebrow">YOUR NEXT ERA STARTS HERE</div><h1>Return to the<br><span>drop zone.</span></h1><p>Your home for Fortnite legacy builds. Sign in with your community account and keep your launcher access in one place.</p><div class="features"><span>Community access</span><span>Legacy builds</span><span>Built for PC</span></div></section>
@@ -41,6 +49,11 @@ footer{grid-column:1/-1;color:#6f657b;font-size:10px;letter-spacing:1.3px;margin
 <main id="dashboardView" class="dashboard" hidden>
 <div class="dash-heading"><div><div class="eyebrow">WELCOME TO EON</div><h1>Your legacy library.</h1><p id="welcomeText">Choose a build to get started.</p></div><button id="dashboardLogout" class="secondary-action" style="width:auto;margin:0">Sign out</button></div>
 <section class="backend-panel" aria-live="polite"><div><div class="backend-state"><span class="backend-indicator" id="backendIndicator"></span><strong id="backendTitle">Checking Sirius server…</strong></div><span class="backend-detail" id="backendDetail">Looking for Sirius at 192.168.86.119:5555</span></div><button class="backend-refresh" id="backendRefresh" type="button">Refresh status</button></section>
+<section class="profile-panel" aria-live="polite">
+  <div><div class="card-kicker">YOUR EON PLAYER ACCOUNT</div><h2 id="profileName">Loading player profile…</h2><p id="profileDetail">Your Discord-linked profile and locker are saved by the EON account service.</p><p id="profileLocker">Locker: loading…</p></div>
+  <div class="profile-count"><strong id="cosmeticCount">—</strong><span>OWNED COSMETICS</span></div>
+  <button class="profile-refresh" id="profileRefresh" type="button">Refresh profile</button>
+</section>
 <section class="build-card"><div class="build-art"><div class="season">FORTNITE LEGACY · CHAPTER 2</div><h2>Season 2</h2><div>THE AGENCY · MIDAS · THE SHADOW</div></div><div class="build-details"><div class="card-kicker">AVAILABLE BUILD</div><h2>Chapter 2 Season 2 — v12.41</h2><p>Download the authorized FortForge build to your PC. Choose where to save the build file; the launcher will show download progress.</p><div class="build-meta"><span>v12.41</span><span>UE4.24</span><span>PC BUILD</span></div><button id="downloadBuild" class="primary-action">↓ &nbsp; Download Build</button><button id="importBuild" class="secondary-action">＋ &nbsp; Import Existing Build Folder</button><button id="playBuild" class="primary-action" disabled style="margin-top:10px">▶ &nbsp; Play v12.41</button><div class="download-status" id="downloadStatus" role="status" aria-live="polite">Ready to download.</div><div class="progress-track"><div class="progress-fill" id="downloadProgress"></div></div></div></section>
 <div class="dash-bottom"><span>EON LAUNCHER</span><span>Build hosted by FortForge</span></div>
 </main>
@@ -62,6 +75,11 @@ const backendIndicator = document.getElementById("backendIndicator");
 const backendTitle = document.getElementById("backendTitle");
 const backendDetail = document.getElementById("backendDetail");
 const backendRefresh = document.getElementById("backendRefresh");
+const profileName = document.getElementById("profileName");
+const profileDetail = document.getElementById("profileDetail");
+const profileLocker = document.getElementById("profileLocker");
+const cosmeticCount = document.getElementById("cosmeticCount");
+const profileRefresh = document.getElementById("profileRefresh");
 async function refreshBackendStatus() {
   backendRefresh.disabled = true;
   backendTitle.textContent = "Checking Sirius server…";
@@ -93,6 +111,38 @@ async function refreshBackendStatus() {
 }
 backendRefresh.addEventListener("click", refreshBackendStatus);
 
+async function refreshProfile() {
+  profileRefresh.disabled = true;
+  profileName.textContent = "Loading player profile…";
+  profileDetail.textContent = "Connecting to the EON account service at 192.168.86.119:3210.";
+  try {
+    const result = await window.eonProfile.get();
+    if (!result.ok) {
+      profileName.textContent = "Player profile unavailable";
+      profileDetail.textContent = result.message || "Start the EON account service on your Dell and refresh.";
+      profileLocker.textContent = "Locker: unavailable";
+      cosmeticCount.textContent = "—";
+      return;
+    }
+    const profile = result.profile || {};
+    const cosmetics = Array.isArray(profile.ownedCosmetics) ? profile.ownedCosmetics : [];
+    const locker = profile.locker || {};
+    const equipped = Object.values(locker).filter(Boolean).length;
+    profileName.textContent = profile.displayName || "EON Player";
+    profileDetail.textContent = "Discord-linked account · " + String(profile.accountId || "").slice(0, 8) + "… · profile saved on your EON server.";
+    profileLocker.textContent = "Locker: " + equipped + " equipped slots · " + cosmetics.length + " cosmetics owned.";
+    cosmeticCount.textContent = String(cosmetics.length);
+  } catch (error) {
+    profileName.textContent = "Player profile unavailable";
+    profileDetail.textContent = error.message || "Could not reach the EON account service.";
+    profileLocker.textContent = "Locker: unavailable";
+    cosmeticCount.textContent = "—";
+  } finally {
+    profileRefresh.disabled = false;
+  }
+}
+profileRefresh.addEventListener("click", refreshProfile);
+
 function showMessage(text) {
   message.textContent = text;
   message.style.display = "block";
@@ -101,6 +151,7 @@ function setSignedIn(user) {
   loginView.hidden = true;
   dashboardView.hidden = false;
   refreshBackendStatus();
+  refreshProfile();
   welcomeText.textContent = "Signed in as " + (user?.metadata?.global_name || user?.metadata?.name || "Discord user") + ". Choose your build below.";
   const name = user?.metadata?.global_name || user?.metadata?.name || user?.metadata?.full_name || "Discord user";
   loginButton.textContent = "Signed in as " + name;
