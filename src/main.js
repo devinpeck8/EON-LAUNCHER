@@ -41,19 +41,23 @@ async function persistAuthStorage() {
     console.error("[Eon auth] Could not persist encrypted session:", error.message);
   }
 }
-const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: {
-    flowType: "pkce",
-    autoRefreshToken: true,
-    persistSession: true,
-    detectSessionInUrl: false,
-    storage: {
-      getItem: async (key) => authStorage.get(key) ?? null,
-      setItem: async (key, value) => { authStorage.set(key, value); await persistAuthStorage(); },
-      removeItem: async (key) => { authStorage.delete(key); await persistAuthStorage(); }
+let supabase;
+
+function initializeSupabase() {
+  supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: {
+      flowType: "pkce",
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: false,
+      storage: {
+        getItem: async (key) => authStorage.get(key) ?? null,
+        setItem: async (key, value) => { authStorage.set(key, value); await persistAuthStorage(); },
+        removeItem: async (key) => { authStorage.delete(key); await persistAuthStorage(); }
+      }
     }
-  }
-});
+  });
+}
 
 let mainWindow;
 let callbackServer;
@@ -414,6 +418,7 @@ ipcMain.handle("auth:logout", async () => {
 
 app.whenReady().then(async () => {
   await loadAuthStorage();
+  initializeSupabase();
   await createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
