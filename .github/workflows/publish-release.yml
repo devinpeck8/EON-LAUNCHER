@@ -1,0 +1,44 @@
+name: Publish Eon Launcher Release
+
+on:
+  workflow_run:
+    workflows: ["Build Eon Launcher V2 (Windows EXE)"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the successful V2 installer
+        uses: actions/download-artifact@v4
+        with:
+          name: Eon-Launcher-V2-Windows-Installer
+          path: artifact
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+      - name: Locate installer
+        id: installer
+        shell: bash
+        run: |
+          file="$(find artifact -type f -name '*.exe' -print -quit)"
+          if [ -z "$file" ]; then
+            echo "No Windows installer EXE was found in the build artifact."
+            exit 1
+          fi
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0.0
+          name: Eon Launcher V2.0.0
+          target_commitish: ${{ github.event.workflow_run.head_sha }}
+          generate_release_notes: true
+          files: ${{ steps.installer.outputs.file }}
