@@ -329,7 +329,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`Eon 12.60 backend listening on http://${host}:${port}`);
+  console.log(`Eon 12.41 account and community backend listening on http://${host}:${port}`);
   console.log("EOS configuration:", eosConfigured ? "present (secret hidden)" : eosPartiallyConfigured ? "incomplete" : "not configured");
   console.log("EOS SDK authentication and Fortnite v12.41 game-server protocol are not implemented.");
 });
