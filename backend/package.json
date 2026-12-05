@@ -1,8 +1,8 @@
 {
-  "name": "eon-1260-backend",
+  "name": "eon-account-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "Original Eon account, party and matchmaking-service foundation for Fortnite v12.60 community testing.",
+  "description": "EON Discord-linked player accounts, persistent profile and locker storage, and community services for v12.41.",
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
