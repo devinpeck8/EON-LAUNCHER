@@ -41,7 +41,7 @@ footer{grid-column:1/-1;color:#6f657b;font-size:10px;letter-spacing:1.3px;margin
 <main id="dashboardView" class="dashboard" hidden>
 <div class="dash-heading"><div><div class="eyebrow">WELCOME TO EON</div><h1>Your legacy library.</h1><p id="welcomeText">Choose a build to get started.</p></div><button id="dashboardLogout" class="secondary-action" style="width:auto;margin:0">Sign out</button></div>
 <section class="backend-panel" aria-live="polite"><div><div class="backend-state"><span class="backend-indicator" id="backendIndicator"></span><strong id="backendTitle">Checking Eon backend…</strong></div><span class="backend-detail" id="backendDetail">Looking for the local service at 127.0.0.1:3210</span></div><button class="backend-refresh" id="backendRefresh" type="button">Refresh status</button></section>
-<section class="build-card"><div class="build-art"><div class="season">FORTNITE LEGACY · CHAPTER 2</div><h2>Season 2</h2><div>THE AGENCY · MIDAS · THE SHADOW</div></div><div class="build-details"><div class="card-kicker">AVAILABLE BUILD</div><h2>Chapter 2 Season 2 — v12.60</h2><p>Download the authorized FortForge build to your PC. Choose where to save the build file; the launcher will show download progress.</p><div class="build-meta"><span>v12.60</span><span>UE4.24</span><span>PC BUILD</span></div><button id="downloadBuild" class="primary-action">↓ &nbsp; Download Build</button><button id="importBuild" class="secondary-action">＋ &nbsp; Import Existing Build Folder</button><button id="playBuild" class="primary-action" disabled style="margin-top:10px">▶ &nbsp; Play v12.60</button><div class="download-status" id="downloadStatus" role="status" aria-live="polite">Ready to download.</div><div class="progress-track"><div class="progress-fill" id="downloadProgress"></div></div></div></section>
+<section class="build-card"><div class="build-art"><div class="season">FORTNITE LEGACY · CHAPTER 2</div><h2>Season 2</h2><div>THE AGENCY · MIDAS · THE SHADOW</div></div><div class="build-details"><div class="card-kicker">AVAILABLE BUILD</div><h2>Chapter 2 Season 2 — v12.41</h2><p>Download the authorized FortForge build to your PC. Choose where to save the build file; the launcher will show download progress.</p><div class="build-meta"><span>v12.41</span><span>UE4.24</span><span>PC BUILD</span></div><button id="downloadBuild" class="primary-action">↓ &nbsp; Download Build</button><button id="importBuild" class="secondary-action">＋ &nbsp; Import Existing Build Folder</button><button id="playBuild" class="primary-action" disabled style="margin-top:10px">▶ &nbsp; Play v12.41</button><div class="download-status" id="downloadStatus" role="status" aria-live="polite">Ready to download.</div><div class="progress-track"><div class="progress-fill" id="downloadProgress"></div></div></div></section>
 <div class="dash-bottom"><span>EON LAUNCHER</span><span>Build hosted by FortForge</span></div>
 </main>
 <script>
@@ -158,10 +158,10 @@ window.eonBuild.getImported().then((result) => {
 }).catch(() => {});
 playButton.addEventListener("click", async () => {
   playButton.disabled = true;
-  downloadStatus.textContent = "Starting Fortnite v12.60…";
+  downloadStatus.textContent = "Starting Fortnite v12.41…";
   const result = await window.eonBuild.play();
   playButton.disabled = false;
-  if (result.ok) downloadStatus.textContent = "Epic-authenticated launch requested. The imported v12.60 client still needs a compatible backend and game services.";
+  if (result.ok) downloadStatus.textContent = "Epic-authenticated launch requested. The imported v12.41 client still needs a compatible backend and game services.";
   else downloadStatus.textContent = (result.needsEpicHandoff ? "Login required: " : "Could not launch Fortnite: ") + result.message;
 });
 downloadButton.addEventListener("click", async () => {
