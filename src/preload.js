@@ -25,6 +25,11 @@ contextBridge.exposeInMainWorld("eonAuth", {
   }
 });
 
+contextBridge.exposeInMainWorld("eonProfile", {
+  get: () => ipcRenderer.invoke("profile:get"),
+  saveLocker: (locker) => ipcRenderer.invoke("profile:save-locker", locker)
+});
+
 contextBridge.exposeInMainWorld("eonBackend", {
   status: () => ipcRenderer.invoke("backend:status")
 });
