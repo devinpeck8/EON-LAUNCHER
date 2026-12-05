@@ -202,12 +202,15 @@ ipcMain.handle("build:play", async () => {
     return { ok: false, message: "The saved Fortnite executable is missing or invalid. Import the build folder again." };
   }
 
-  // Local test mode: start the imported client without an Epic exchange-code
-  // handoff. This only tests whether the executable opens; it does not authenticate
-  // the player or bypass Epic/backend authentication required for online play.
+  // Forward only a short-lived Epic exchange-code handoff if Epic supplied it
+  // when Eon was started. Eon must never create, request, store, or log credentials.
+  // Without that handoff this remains a local executable-start test only.
+  const epicArgs = getEpicLaunchArguments() || [];
+  const hasEpicHandoff = epicArgs.some((arg) => arg.toLowerCase().startsWith("-auth_password="));
+
   try {
     await new Promise((resolve, reject) => {
-      const child = spawn(executable, [], {
+      const child = spawn(executable, epicArgs, {
         cwd: path.dirname(executable),
         detached: true,
         stdio: "ignore",
@@ -217,7 +220,14 @@ ipcMain.handle("build:play", async () => {
       child.once("spawn", resolve);
       child.unref();
     });
-    return { ok: true, localTestMode: true };
+    return {
+      ok: true,
+      localTestMode: !hasEpicHandoff,
+      epicHandoffPassed: hasEpicHandoff,
+      message: hasEpicHandoff
+        ? "Fortnite was started with the Epic handoff supplied to Eon."
+        : "Fortnite was started without an Epic handoff. Online sign-in is not available in this launch."
+    };
   } catch (error) {
     return { ok: false, message: error.message || "Windows could not start the Fortnite client." };
   }
