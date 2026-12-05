@@ -4,6 +4,8 @@ This is an original Node.js backend foundation for Eon's community services. It 
 - health/status endpoint
 - Supabase access-token validation
 - authenticated user identity
+- persistent Discord-linked EON player profiles (account identity, owned-cosmetic inventory, locker selections, and basic progression fields)
+- server-admin-only cosmetic award endpoint foundation
 - persistent four-person party records
 - a basic queue registry for future matchmaking integration
 - safe loading and presence-checking of Eon's EOS product configuration
@@ -36,6 +38,16 @@ If you do not want to configure EOS yet, leave the EOS variables blank or leave 
 
 To test from another computer on your home network, set `HOST=0.0.0.0` and use the Dell's LAN IP. Do not expose this development server directly to the public internet. Public hosting needs HTTPS, firewall rules, abuse protection, monitoring, and a hardened deployment.
 
+## Discord-linked EON player profiles
+
+The launcher signs the player in with Discord through Supabase. The backend validates the Supabase access token and keys the EON profile by the verified Supabase user ID. A profile is created on first access and saved in the backend's persistent `DATA_FILE`.
+
+Profiles contain a display name, Discord identity reference, owned-cosmetic records, locker slots, and progression fields. Locker updates are accepted only for cosmetic IDs already owned by that profile. Cosmetic awards must come from a trusted server-side reward process; clients cannot grant themselves items. The admin award endpoint is protected by `EON_ADMIN_TOKEN`.
+
+This is EON's own profile/inventory storage. It does not import Epic inventory, create an Epic account, or make the legacy Fortnite client consume Discord credentials. A separate game-server integration must call the trusted award endpoint when a reward is legitimately earned.
+
+For LAN use on the Dell, set `HOST=0.0.0.0` in the Dell's private `.env`, allow TCP port 3210 through Windows Firewall on the Private network, and keep the service off the public internet. Set the launcher's `EON_PROFILE_API_URL` environment variable if the server address differs from `http://192.168.86.119:3210`.
+
 ## API
 
 All `/v1` routes except `/health` require:
@@ -43,6 +55,9 @@ All `/v1` routes except `/health` require:
 
 - `GET /health`
 - `GET /v1/me`
+- `GET /v1/profile` — create or retrieve the signed-in user's persistent EON profile
+- `PATCH /v1/profile/locker` with JSON `{"locker":{"character":"owned-cosmetic-id"}}` — update equipped slots; IDs must already be owned
+- `POST /v1/admin/profiles/:accountId/cosmetics` with JSON `{"cosmetic":{"id":"item-id","name":"Item Name","type":"character"}}` — trusted admin reward grant; requires `Authorization: Bearer <EON_ADMIN_TOKEN>`
 - `POST /v1/parties`
 - `GET /v1/parties/:partyId`
 - `POST /v1/parties/:partyId/join`
