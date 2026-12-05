@@ -161,7 +161,7 @@ playButton.addEventListener("click", async () => {
   downloadStatus.textContent = "Starting Fortnite v12.41…";
   const result = await window.eonBuild.play();
   playButton.disabled = false;
-  if (result.ok) downloadStatus.textContent = "Epic-authenticated launch requested. The imported v12.41 client still needs a compatible backend and game services.";
+  if (result.ok) downloadStatus.textContent = "Fortnite executable started in local test mode (no Epic sign-in was passed). Online play still requires valid Epic authentication and compatible game services.";
   else downloadStatus.textContent = (result.needsEpicHandoff ? "Login required: " : "Could not launch Fortnite: ") + result.message;
 });
 downloadButton.addEventListener("click", async () => {
