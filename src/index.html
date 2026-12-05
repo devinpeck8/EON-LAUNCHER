@@ -212,8 +212,8 @@ playButton.addEventListener("click", async () => {
   downloadStatus.textContent = "Starting Fortnite v12.41…";
   const result = await window.eonBuild.play();
   playButton.disabled = false;
-  if (result.ok) downloadStatus.textContent = "Fortnite executable started in local test mode (no Epic sign-in was passed). Online play still requires valid Epic authentication and compatible game services.";
-  else downloadStatus.textContent = (result.needsEpicHandoff ? "Login required: " : "Could not launch Fortnite: ") + result.message;
+  if (result.ok) downloadStatus.textContent = "Fortnite was started by EON. You are signed in with Discord; online play requires Sirius and the game client to support EON authentication.";
+  else downloadStatus.textContent = "Could not launch Fortnite: " + result.message;
 });
 downloadButton.addEventListener("click", async () => {
   downloadButton.disabled = true;
