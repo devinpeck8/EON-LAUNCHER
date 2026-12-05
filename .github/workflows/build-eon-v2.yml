@@ -1,0 +1,44 @@
+name: Build Eon Launcher V2 (Windows EXE)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - "src/**"
+      - "assets/**"
+      - "scripts/**"
+      - ".github/workflows/build-eon-v2.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-installer:
+    name: Build Eon Launcher V2 installer
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Windows EXE installer
+        run: npm run build
+
+      - name: Upload V2 installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Eon-Launcher-V2-Windows-Installer
+          path: dist/Eon-Launcher-V2-Setup-2.0.0.exe
+          if-no-files-found: error
+          retention-days: 30
