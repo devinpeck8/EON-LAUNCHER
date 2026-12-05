@@ -10,7 +10,10 @@ const { createClient } = require("@supabase/supabase-js");
 const SUPABASE_URL = "https://psliqrenbdbwhdymaddr.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_mkm2AnvBv7gs0qj75SaLrA_ookWnBZV";
 const CALLBACK_URL = "http://127.0.0.1:54321/auth/callback";
-const BUILD_DOWNLOAD_URL = "https://dl.fortforge.co.uk/download/27f3d296-c0a4-4dbb-bd8d-13471c80c393/build";
+const GAME_VERSION = "12.41";
+const GAME_BUILD = "12905909";
+const GAME_BUILD_LABEL = "Fortnite Chapter 2 Season 2 v12.41";
+const BUILD_DOWNLOAD_URL = "https://dl.fortforge.co.uk/t/6e3109652dcea73e05ca454af47f7e2023e4d5c3d8410845";
 const BACKEND_URL = "http://127.0.0.1:3210";
 
 const authStorage = new Map();
@@ -59,7 +62,7 @@ function findFortniteExecutable(root) {
 function readImportedBuild() {
   try {
     const saved = JSON.parse(fs.readFileSync(importedBuildFile, "utf8"));
-    if (saved && saved.executable && fs.existsSync(saved.executable)) return saved;
+    if (saved && saved.build === GAME_BUILD_LABEL && saved.executable && fs.existsSync(saved.executable)) return saved;
   } catch {}
   return null;
 }
@@ -157,7 +160,7 @@ ipcMain.handle("build:import", async () => {
   const folder = choice.filePaths[0];
   const executable = findFortniteExecutable(folder);
   if (!executable) return { ok: false, message: "I couldn’t find FortniteClient-Win64-Shipping.exe in that folder. Extract the downloaded build first, then select the main extracted Fortnite folder." };
-  const saved = { folder, executable, importedAt: new Date().toISOString(), build: "Fortnite Chapter 2 Season 2 v12.60" };
+  const saved = { folder, executable, importedAt: new Date().toISOString(), build: GAME_BUILD_LABEL, buildNumber: GAME_BUILD };
   fs.mkdirSync(path.dirname(importedBuildFile), { recursive: true });
   fs.writeFileSync(importedBuildFile, JSON.stringify(saved, null, 2), "utf8");
   return { ok: true, folder, executable };
@@ -191,7 +194,7 @@ function getEpicLaunchArguments() {
 ipcMain.handle("build:play", async () => {
   const saved = readImportedBuild();
   if (!saved || !saved.executable) {
-    return { ok: false, message: "Import the extracted Fortnite v12.60 build folder first." };
+    return { ok: false, message: "Import the extracted Fortnite v12.41 build folder first." };
   }
   const executable = path.resolve(saved.executable);
   if (path.basename(executable).toLowerCase() !== "fortniteclient-win64-shipping.exe" ||
@@ -238,7 +241,7 @@ ipcMain.handle("build:download", async () => {
     if (contentType.includes("text/html")) throw new Error("The server returned a webpage instead of the build file. Check that this is the direct download link.");
     if (!response.body) throw new Error("The build server did not provide a downloadable file.");
 
-    const suggestedName = safeFilenameFromHeader(response.headers.get("content-disposition")) || "Eon-Chapter-2-Season-2-v12.60.zip";
+    const suggestedName = safeFilenameFromHeader(response.headers.get("content-disposition")) || "Eon-Fortnite-Chapter-2-Season-2-v12.41.zip";
     const choice = await dialog.showSaveDialog(mainWindow, {
       title: "Save Chapter 2 Season 2 build",
       defaultPath: path.join(app.getPath("downloads"), suggestedName),
