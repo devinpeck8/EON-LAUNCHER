@@ -1,4 +1,4 @@
-# Eon 12.60 Backend — Foundation
+# Eon 12.41 Backend — Foundation
 
 This is an original Node.js backend foundation for Eon's community services. It currently provides:
 - health/status endpoint
@@ -10,7 +10,7 @@ This is an original Node.js backend foundation for Eon's community services. It 
 
 ## Important status
 
-This is **not yet a Fortnite game server** and it does **not** authenticate the Fortnite v12.60 client with EOS. The EOS values currently load from the backend's local environment and the health endpoint reports only whether configuration is present. No EOS SDK login, exchange-code handling, refresh-token flow, Fortnite session, gameplay protocol, Battle Royale, or playable matchmaking is implemented. A party or queue record is not a playable match. Do not advertise the service as playable until those components are implemented and tested with multiple clients.
+This is **not yet a Fortnite game server** and it does **not** authenticate the Fortnite v12.41 client with EOS. The EOS values currently load from the backend's local environment and the health endpoint reports only whether configuration is present. No EOS SDK login, exchange-code handling, refresh-token flow, Fortnite session, gameplay protocol, Battle Royale, or playable matchmaking is implemented. A party or queue record is not a playable match. Do not advertise the service as playable until those components are implemented and tested with multiple clients.
 
 Eon's EOS product credentials are not automatically Fortnite credentials. Their presence does not establish that the legacy Fortnite client will accept tokens from Eon's product.
 
