@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const { Readable, Transform } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 const { createClient } = require("@supabase/supabase-js");
+const eonGuard = require("./eon-guard");
 
 const SUPABASE_URL = "https://psliqrenbdbwhdymaddr.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_mkm2AnvBv7gs0qj75SaLrA_ookWnBZV";
@@ -118,6 +119,10 @@ function sendBuildProgress(payload) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("build:progress", payload);
 }
 
+function sendGuardProgress(payload) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("guard:progress", payload);
+}
+
 function startCallbackServer() {
   if (callbackServer) return Promise.resolve();
   return new Promise((resolve, reject) => {
@@ -190,7 +195,7 @@ function safeFilenameFromHeader(value) {
 
 ipcMain.handle("build:get-imported", async () => {
   const saved = readImportedBuild();
-  return saved ? { imported: true, folder: saved.folder, executable: saved.executable } : { imported: false };
+  return saved ? { imported: true, folder: saved.folder, executable: saved.executable, guardInstalled: fs.existsSync(path.join(saved.folder, "EONGuard", "integrity-manifest.json")) } : { imported: false };
 });
 
 ipcMain.handle("build:import", async () => {
@@ -203,10 +208,19 @@ ipcMain.handle("build:import", async () => {
   const folder = choice.filePaths[0];
   const executable = findFortniteExecutable(folder);
   if (!executable) return { ok: false, message: "I couldn’t find FortniteLauncher.exe in that folder. Extract the downloaded build first, then select the main extracted Fortnite folder." };
+  let guard;
+  try {
+    sendGuardProgress({ stage: "installing", message: "Installing EON Guard and scanning executable files…" });
+    guard = await eonGuard.installOrVerify(folder, (progress) => sendGuardProgress({ stage: "scanning", ...progress }));
+  } catch (error) {
+    sendGuardProgress({ stage: "error", message: error.message || "EON Guard setup failed." });
+    return { ok: false, message: "EON Guard could not be installed: " + (error.message || "Unknown error") };
+  }
   const saved = { folder, executable, importedAt: new Date().toISOString(), build: GAME_BUILD_LABEL, buildNumber: GAME_BUILD };
   fs.mkdirSync(path.dirname(importedBuildFile), { recursive: true });
   fs.writeFileSync(importedBuildFile, JSON.stringify(saved, null, 2), "utf8");
-  return { ok: true, folder, executable };
+  sendGuardProgress({ stage: "complete", message: guard.message, files: guard.files });
+  return { ok: true, folder, executable, guard };
 });
 
 ipcMain.handle("build:play", async () => {
@@ -221,7 +235,21 @@ ipcMain.handle("build:play", async () => {
     return { ok: false, message: "The saved FortniteLauncher.exe is missing or invalid. Import the build folder again." };
   }
 
-  // Diagnostic test: start FortniteLauncher.exe directly. This does not bypass or disable anti-cheat or Epic authentication.
+  sendGuardProgress({ stage: "checking", message: "Checking EON Guard integrity…" });
+  let guardResult;
+  try {
+    guardResult = await eonGuard.verify(saved.folder, (progress) => sendGuardProgress({ stage: "checking", ...progress }));
+  } catch (error) {
+    return { ok: false, message: "EON Guard check failed: " + (error.message || "Unknown error") };
+  }
+  if (!guardResult.ok) {
+    sendGuardProgress({ stage: "blocked", message: guardResult.message });
+    writeLaunchLog("guard_blocked", { executable, message: guardResult.message });
+    return { ok: false, guardBlocked: true, message: "EON Guard blocked launch: " + guardResult.message };
+  }
+  sendGuardProgress({ stage: "complete", message: guardResult.message, files: guardResult.files });
+
+  // Diagnostic test: start FortniteLauncher.exe directly after the EON Guard integrity check. This does not bypass or disable anti-cheat or Epic authentication.
   const gameArgs = [];
   writeLaunchLog("launch_requested", { executable, workingDirectory: path.dirname(executable), arguments: gameArgs });
 
