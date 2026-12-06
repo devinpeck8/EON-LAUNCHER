@@ -54,7 +54,8 @@ footer{grid-column:1/-1;color:#6f657b;font-size:10px;letter-spacing:1.3px;margin
   <div class="profile-count"><strong id="cosmeticCount">—</strong><span>OWNED COSMETICS</span></div>
   <button class="profile-refresh" id="profileRefresh" type="button">Refresh profile</button>
 </section>
-<section class="build-card"><div class="build-art"><div class="season">FORTNITE LEGACY · CHAPTER 2</div><h2>Season 2</h2><div>THE AGENCY · MIDAS · THE SHADOW</div></div><div class="build-details"><div class="card-kicker">AVAILABLE BUILD</div><h2>Chapter 2 Season 2 — v12.41</h2><p>Download the authorized FortForge build to your PC. Choose where to save the build file; the launcher will show download progress.</p><div class="build-meta"><span>v12.41</span><span>UE4.24</span><span>PC BUILD</span></div><button id="downloadBuild" class="primary-action">↓ &nbsp; Download Build</button><button id="importBuild" class="secondary-action">＋ &nbsp; Import Existing Build Folder</button><button id="playBuild" class="primary-action" disabled style="margin-top:10px">▶ &nbsp; Play v12.41</button><div class="download-status" id="downloadStatus" role="status" aria-live="polite">Ready to download.</div><div class="progress-track"><div class="progress-fill" id="downloadProgress"></div></div></div></section>
+<section class="build-card"><div class="build-art"><div class="season">FORTNITE LEGACY · CHAPTER 2</div><h2>Season 2</h2><div>THE AGENCY · MIDAS · THE SHADOW</div></div><div class="build-details"><div class="card-kicker">AVAILABLE BUILD</div><h2>Chapter 2 Season 2 — v12.41</h2><p>Download the authorized FortForge build to your PC. Choose where to save the build file; the launcher will show download progress.</p><div class="build-meta"><span>v12.41</span><span>UE4.24</span><span>PC BUILD</span></div><button id="downloadBuild" class="primary-action">↓ &nbsp; Download Build</button><button id="importBuild" class="secondary-action">＋ &nbsp; Import Existing Build Folder</button><button id="playBuild" class="primary-action" disabled style="margin-top:10px">▶ &nbsp; Play v12.41</button>
+<button id="launchLog" class="secondary-action" type="button">Open Launch Diagnostic Log</button><div class="download-status" id="downloadStatus" role="status" aria-live="polite">Ready to download.</div><div class="progress-track"><div class="progress-fill" id="downloadProgress"></div></div></div></section>
 <div class="dash-bottom"><span>EON LAUNCHER</span><span>Build hosted by FortForge</span></div>
 </main>
 <script>
@@ -207,12 +208,17 @@ window.eonBuild.getImported().then((result) => {
     playButton.disabled = false;
   }
 }).catch(() => {});
+document.getElementById("launchLog").addEventListener("click", async () => {
+  const result = await window.eonBuild.openLaunchLog();
+  if (!result.ok) downloadStatus.textContent = "Could not open log: " + (result.message || result.path);
+  else downloadStatus.textContent = "Launch diagnostic log opened: " + result.path;
+});
 playButton.addEventListener("click", async () => {
   playButton.disabled = true;
   downloadStatus.textContent = "Starting Fortnite v12.41…";
   const result = await window.eonBuild.play();
   playButton.disabled = false;
-  if (result.ok) downloadStatus.textContent = "Fortnite was started by EON. You are signed in with Discord; online play requires Sirius and the game client to support EON authentication.";
+  if (result.ok) downloadStatus.textContent = "EON started Fortnite. Exit details will be saved to the launch diagnostic log.";
   else downloadStatus.textContent = "Could not launch Fortnite: " + result.message;
 });
 downloadButton.addEventListener("click", async () => {
