@@ -3,7 +3,6 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
-const { pipeline } = require("node:stream/promises");
 
 const GUARD_DIR = "EONGuard";
 const MANIFEST_NAME = "integrity-manifest.json";
@@ -11,9 +10,7 @@ const MAX_FILES = 20000;
 
 async function hashFile(filePath) {
   const hash = crypto.createHash("sha256");
-  await pipeline(fs.createReadStream(filePath), async function* (source) {
-    for await (const chunk of source) hash.update(chunk);
-  });
+  for await (const chunk of fs.createReadStream(filePath)) hash.update(chunk);
   return hash.digest("hex");
 }
 
