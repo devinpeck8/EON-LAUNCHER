@@ -41,6 +41,40 @@ footer{grid-column:1/-1;color:#6f657b;font-size:10px;letter-spacing:1.3px;margin
 .profile-count strong{display:block;font-size:24px;color:#d8b9ff}.profile-count span{display:block;color:#9f93ad;font-size:10px;letter-spacing:1px;margin-top:3px}
 .profile-refresh{border:1px solid #a879e8;border-radius:9px;background:#9b5cff18;color:#ddcaff;padding:10px 13px;cursor:pointer;font-weight:700}
 @media(max-width:650px){.profile-panel{align-items:flex-start;flex-wrap:wrap}.profile-count{min-width:100px}}
+</style><style>
+/* EON desktop refresh — original implementation, inspired by modern game launchers */
+:root{color-scheme:dark;--eon-bg:#08070d;--eon-panel:#12101b;--eon-line:#ffffff16;--eon-purple:#a66bff;--eon-lilac:#d6baff}
+body{background:radial-gradient(ellipse at 78% 8%,#6d35b52b,transparent 34%),radial-gradient(ellipse at 5% 90%,#38206433,transparent 38%),var(--eon-bg);background-attachment:fixed}
+header{height:68px;padding:0 30px;background:#0b0912eF;border-bottom:1px solid var(--eon-line);backdrop-filter:blur(18px);position:sticky;top:0;z-index:5}
+.brand{letter-spacing:2px}.brand img{border-radius:10px;box-shadow:0 0 22px #9b5cff35}
+.top-note{padding:8px 12px;border:1px solid #a66bff33;border-radius:999px;background:#9b5cff12;color:#cdb2ff;font-size:10px}
+main{max-width:1280px;padding:48px 42px}
+.hero h1{font-size:clamp(46px,6vw,76px);letter-spacing:-3px}
+.hero p{max-width:440px}
+.login-card,.build-card{border:1px solid #ffffff20;background:linear-gradient(145deg,#1b1728f5,#100e18f5);box-shadow:0 28px 100px #0009, inset 0 1px #ffffff0b}
+.login-card{border-radius:20px}
+.discord,.primary-action{background:linear-gradient(105deg,#7540c7,#a66bff 62%,#c19aff);box-shadow:0 8px 28px #8e4ee633}
+.discord:hover,.primary-action:hover{filter:brightness(1.09)}
+.dashboard{max-width:1280px;padding:36px 42px 50px}
+.dash-heading{padding:14px 2px 24px;border-bottom:1px solid var(--eon-line)}
+.dash-heading h1{font-size:40px;letter-spacing:-1.6px}
+.backend-panel,.profile-panel{border-radius:15px;background:linear-gradient(120deg,#171322ee,#100e18ee);border-color:#ffffff1a}
+.build-card{padding:18px;border-radius:20px;gap:24px}
+.build-art{min-height:330px;border-radius:14px;background:radial-gradient(ellipse at 72% 26%,#b16cff70,transparent 30%),radial-gradient(ellipse at 20% 75%,#6336a966,transparent 40%),linear-gradient(145deg,#382354,#100d19 75%);position:relative;overflow:hidden}
+.build-art:after{content:"EON";position:absolute;right:20px;top:18px;font-size:clamp(60px,9vw,120px);font-weight:950;letter-spacing:-8px;color:#ffffff0b;pointer-events:none}
+.build-details{padding:20px 18px}
+.build-details h2{font-size:29px;letter-spacing:-.8px}
+.build-meta span{border-color:#a66bff35;background:#a66bff10;color:#d9c4fa}
+.primary-action,.secondary-action{border-radius:10px;transition:transform .18s,filter .18s}
+.primary-action:hover,.secondary-action:hover{transform:translateY(-1px)}
+.secondary-action{border-color:#ffffff25;background:#ffffff08}
+.download-status{color:#d6baff}
+.progress-track{background:#ffffff12}.progress-fill{background:linear-gradient(90deg,#7540c7,#c19aff)}
+.profile-count{border-color:#a66bff30;background:#a66bff0d}
+.profile-count strong{color:#d6baff}
+.profile-refresh{border-color:#a66bff66;background:#a66bff15}
+footer,.dash-bottom{color:#796e88}
+@media(max-width:800px){main,.dashboard{padding-left:20px;padding-right:20px}.build-art{min-height:230px}}
 </style></head><body>
 <header><div class="brand"><img src="../assets/eon-icon.svg" alt="Eon icon"><div>EON <span>LAUNCHER</span></div></div><div class="top-note">FORTNITE LEGACY · WINDOWS</div></header>
 <main id="loginView"><section class="hero"><div class="eyebrow">YOUR NEXT ERA STARTS HERE</div><h1>Return to the<br><span>drop zone.</span></h1><p>Your home for Fortnite legacy builds. Sign in with your community account and keep your launcher access in one place.</p><div class="features"><span>Community access</span><span>Legacy builds</span><span>Built for PC</span></div></section>
