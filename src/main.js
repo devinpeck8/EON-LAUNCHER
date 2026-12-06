@@ -205,9 +205,18 @@ ipcMain.handle("build:import", async () => {
     properties: ["openDirectory"]
   });
   if (choice.canceled || !choice.filePaths.length) return { ok: false, cancelled: true };
-  const folder = choice.filePaths[0];
-  const executable = findFortniteExecutable(folder);
+  const selectedFolder = choice.filePaths[0];
+  const executable = findFortniteExecutable(selectedFolder);
   if (!executable) return { ok: false, message: "I couldn’t find FortniteLauncher.exe in that folder. Extract the downloaded build first, then select the main extracted Fortnite folder." };
+
+  // Normalize the import root to the actual Fortnite build directory. Users may
+  // select the archive's wrapper folder instead of the inner v12.41 folder.
+  const executableParts = path.normalize(executable).split(path.sep);
+  const tail = executableParts.slice(-4).map((part) => part.toLowerCase());
+  const folder = tail[0] === "win64" && tail[1] === "binaries" && tail[2] === "fortnitegame"
+    ? path.resolve(path.dirname(executable), "..", "..", "..")
+    : selectedFolder;
+
   let guard;
   try {
     sendGuardProgress({ stage: "installing", message: "Installing EON Guard and scanning executable files…" });
