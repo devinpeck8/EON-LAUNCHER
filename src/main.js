@@ -78,9 +78,9 @@ function writeLaunchLog(event, details = {}) {
 
 
 function findFortniteExecutable(root) {
-  const expected = path.join(root, "FortniteGame", "Binaries", "Win64", "FortniteClient-Win64-Shipping.exe");
+  const expected = path.join(root, "FortniteGame", "Binaries", "Win64", "FortniteLauncher.exe");
   if (fs.existsSync(expected) && fs.statSync(expected).isFile()) return expected;
-  const direct = path.join(root, "FortniteClient-Win64-Shipping.exe");
+  const direct = path.join(root, "FortniteLauncher.exe");
   if (fs.existsSync(direct) && fs.statSync(direct).isFile()) return direct;
   let visited = 0;
   const queue = [{ dir: root, depth: 0 }];
@@ -93,7 +93,7 @@ function findFortniteExecutable(root) {
       visited++;
       if (visited >= 2500) break;
       const full = path.join(current.dir, entry.name);
-      if (entry.isFile() && entry.name.toLowerCase() === "fortniteclient-win64-shipping.exe") return full;
+      if (entry.isFile() && entry.name.toLowerCase() === "fortnitelauncher.exe") return full;
       if (entry.isDirectory() && current.depth < 5 && ![".git", "node_modules", "$recycle.bin"].includes(entry.name.toLowerCase())) queue.push({ dir: full, depth: current.depth + 1 });
     }
   }
@@ -103,7 +103,9 @@ function findFortniteExecutable(root) {
 function readImportedBuild() {
   try {
     const saved = JSON.parse(fs.readFileSync(importedBuildFile, "utf8"));
-    if (saved && saved.build === GAME_BUILD_LABEL && saved.executable && fs.existsSync(saved.executable)) return saved;
+    if (saved && saved.build === GAME_BUILD_LABEL && saved.executable &&
+        path.basename(saved.executable).toLowerCase() === "fortnitelauncher.exe" &&
+        fs.existsSync(saved.executable)) return saved;
   } catch {}
   return null;
 }
@@ -200,7 +202,7 @@ ipcMain.handle("build:import", async () => {
   if (choice.canceled || !choice.filePaths.length) return { ok: false, cancelled: true };
   const folder = choice.filePaths[0];
   const executable = findFortniteExecutable(folder);
-  if (!executable) return { ok: false, message: "I couldn’t find FortniteClient-Win64-Shipping.exe in that folder. Extract the downloaded build first, then select the main extracted Fortnite folder." };
+  if (!executable) return { ok: false, message: "I couldn’t find FortniteLauncher.exe in that folder. Extract the downloaded build first, then select the main extracted Fortnite folder." };
   const saved = { folder, executable, importedAt: new Date().toISOString(), build: GAME_BUILD_LABEL, buildNumber: GAME_BUILD };
   fs.mkdirSync(path.dirname(importedBuildFile), { recursive: true });
   fs.writeFileSync(importedBuildFile, JSON.stringify(saved, null, 2), "utf8");
@@ -213,13 +215,13 @@ ipcMain.handle("build:play", async () => {
     return { ok: false, message: "Import the extracted Fortnite v12.41 build folder first." };
   }
   const executable = path.resolve(saved.executable);
-  if (path.basename(executable).toLowerCase() !== "fortniteclient-win64-shipping.exe" ||
+  if (path.basename(executable).toLowerCase() !== "fortnitelauncher.exe" ||
       !fs.existsSync(executable) || !fs.statSync(executable).isFile()) {
-    writeLaunchLog("validation_failed", { executable, reason: "Missing or invalid Fortnite executable" });
-    return { ok: false, message: "The saved Fortnite executable is missing or invalid. Import the build folder again." };
+    writeLaunchLog("validation_failed", { executable, reason: "Missing or invalid FortniteLauncher.exe" });
+    return { ok: false, message: "The saved FortniteLauncher.exe is missing or invalid. Import the build folder again." };
   }
 
-  // EON starts the selected executable directly; it does not pass an Epic handoff.
+  // Diagnostic test: start FortniteLauncher.exe directly. This does not bypass or disable anti-cheat or Epic authentication.
   const gameArgs = [];
   writeLaunchLog("launch_requested", { executable, workingDirectory: path.dirname(executable), arguments: gameArgs });
 
@@ -249,7 +251,7 @@ ipcMain.handle("build:play", async () => {
       localTestMode: true,
       authProvider: "discord",
       diagnosticLog: launchLogFile,
-      message: "EON started the Fortnite process. The diagnostic log will record if it exits and its exit code; this does not confirm online authentication."
+      message: "EON started FortniteLauncher.exe. The diagnostic log will record if it exits; this does not confirm game startup or online authentication."
     };
   } catch (error) {
     return { ok: false, diagnosticLog: launchLogFile, message: error.message || "Windows could not start the Fortnite client." };
