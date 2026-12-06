@@ -128,7 +128,7 @@ function startCallbackServer() {
       catch { res.writeHead(400); res.end("Invalid sign-in callback."); return; }
 
       // Some OAuth providers normalize a trailing slash; accept either form.
-      const callbackPath = requestUrl.pathname.replace(/\\/+$/, "") || "/";
+      const callbackPath = requestUrl.pathname.replace(/\/+$/, "") || "/";
       if (callbackPath !== "/auth/callback" && callbackPath !== "/") {
         res.writeHead(404); res.end("EON sign-in callback not found."); return;
       }
