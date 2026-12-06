@@ -211,9 +211,9 @@ ipcMain.handle("build:import", async () => {
 
   // Normalize the import root to the actual Fortnite build directory. Users may
   // select the archive's wrapper folder instead of the inner v12.41 folder.
-  const executableParts = path.normalize(executable).split(path.sep);
-  const tail = executableParts.slice(-4).map((part) => part.toLowerCase());
-  const folder = tail[0] === "win64" && tail[1] === "binaries" && tail[2] === "fortnitegame"
+  const executableDirectoryParts = path.normalize(path.dirname(executable)).split(path.sep);
+  const tail = executableDirectoryParts.slice(-3).map((part) => part.toLowerCase());
+  const folder = tail[0] === "fortnitegame" && tail[1] === "binaries" && tail[2] === "win64"
     ? path.resolve(path.dirname(executable), "..", "..", "..")
     : selectedFolder;
 
