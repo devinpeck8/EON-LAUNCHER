@@ -50,6 +50,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: Eon-Launcher-V2-Windows-Installer
-          path: dist/Eon-Launcher-V2-Setup-2.3.0.exe
+          path: dist/Eon-Launcher-V2-Setup-*.exe
           if-no-files-found: error
           retention-days: 30
