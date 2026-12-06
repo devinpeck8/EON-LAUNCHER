@@ -101,7 +101,6 @@ footer,.dash-bottom{color:#796e88}
 </section>
 <div class="eon-home-tiles"><article class="eon-tile eon-tile-feature"><div class="eon-tile-kicker">YOUR LIBRARY</div><h2>Ready when you are.</h2><p>Manage your installed Fortnite legacy build, import a folder, or download the selected version.</p><button type="button" class="primary-action" data-go-page="library">Open game library →</button></article><article class="eon-tile"><div class="eon-tile-kicker">CURRENT TARGET</div><strong>12.41</strong><span>Chapter 2 · Season 2</span></article><article class="eon-tile"><div class="eon-tile-kicker">ACCOUNT</div><strong>Discord</strong><span>EON player profile</span></article></div></section>
 <section class="eon-page" data-eon-page="library" hidden><div class="eon-section-intro"><div><div class="eyebrow">GAME MANAGEMENT</div><h2>Your game library</h2><p>Import an existing install or download the selected legacy build.</p></div><span class="eon-version-chip">CHAPTER 2 · SEASON 2</span></div><section class="build-card"><div class="build-art"><div class="season">FORTNITE LEGACY · CHAPTER 2</div><h2>Season 2</h2><div>THE AGENCY · MIDAS · THE SHADOW</div></div><div class="build-details"><div class="card-kicker">AVAILABLE BUILD</div><h2>Chapter 2 Season 2 — v12.41</h2><p>Download the authorized FortForge build to your PC. Choose where to save the build file; the launcher will show download progress.</p><div class="build-meta"><span>v12.41</span><span>UE4.24</span><span>PC BUILD</span></div><button id="downloadBuild" class="primary-action">↓ &nbsp; Download Build</button><button id="importBuild" class="secondary-action">＋ &nbsp; Import Existing Build Folder</button><button id="playBuild" class="primary-action" disabled style="margin-top:10px">▶ &nbsp; Launch EON</button>
-<button id="launchLog" class="secondary-action" type="button">Open Launch Diagnostic Log</button><div class="download-status" id="downloadStatus" role="status" aria-live="polite">Ready to download.</div><div class="download-status" id="guardStatus" role="status" aria-live="polite">EON Guard will install when you import this build.</div><div class="progress-track"><div class="progress-fill" id="downloadProgress"></div></div></div></section>
 <div class="dash-bottom"><span>EON LAUNCHER</span><span>Build hosted by FortForge</span></div>
 </section>
 <section class="eon-page" data-eon-page="leaderboards" hidden><div class="eon-section-intro"><div><div class="eyebrow">COMMUNITY</div><h2>Leaderboards</h2><p>Track community events and player rankings.</p></div></div><article class="eon-placeholder"><div class="eon-placeholder-icon">♜</div><h2>Leaderboards are not connected yet</h2><p>Sirius currently provides the Fortnite version endpoint, but EON does not yet have a leaderboard API for verified rankings. This screen is ready to connect when the EON community service supports it.</p></article></section>
@@ -126,7 +125,6 @@ const downloadButton = document.getElementById("downloadBuild");
 const importButton = document.getElementById("importBuild");
 const playButton = document.getElementById("playBuild");
 const downloadStatus = document.getElementById("downloadStatus");
-const guardStatus = document.getElementById("guardStatus");
 const downloadProgress = document.getElementById("downloadProgress");
 const welcomeText = document.getElementById("welcomeText");
 const backendIndicator = document.getElementById("backendIndicator");
@@ -250,7 +248,6 @@ importButton.addEventListener("click", async () => {
   importButton.disabled = false;
   if (result.ok) {
     downloadStatus.textContent = "Build imported successfully. Found Fortnite executable at: " + result.executable + ". You can now launch the client with Play.";
-    guardStatus.textContent = result.guard?.message || "EON Guard installed and ready.";
     importButton.textContent = "✓ Build Folder Imported";
     playButton.disabled = false;
   } else if (result.cancelled) {
@@ -263,7 +260,6 @@ window.eonBuild.getImported().then((result) => {
   if (result.imported) {
     importButton.textContent = "✓ Build Folder Imported";
     downloadStatus.textContent = "Previously imported build found: " + result.folder + ". Ready to launch.";
-    guardStatus.textContent = result.guardInstalled ? "EON Guard is installed. Integrity will be checked before Play." : "EON Guard is missing. Import this build again to install it."; 
     playButton.disabled = false;
   }
 }).catch(() => {});
@@ -291,12 +287,6 @@ downloadButton.addEventListener("click", async () => {
   else if (result.cancelled) downloadStatus.textContent = "Download cancelled.";
   else downloadStatus.textContent = "Download failed: " + result.message;
 });
-window.eonBuild.onGuardProgress((progress) => {
-  if (progress.stage === "installing") guardStatus.textContent = progress.message || "Installing EON Guard…";
-  else if (progress.stage === "scanning") guardStatus.textContent = "EON Guard scan: " + (progress.current || 0) + " / " + (progress.total || "…") + " — " + (progress.file || "checking files");
-  else if (progress.stage === "checking") guardStatus.textContent = "EON Guard verification: " + (progress.current || 0) + " / " + (progress.total || "…");
-  else if (progress.stage === "complete") guardStatus.textContent = progress.message || "EON Guard check passed.";
-  else if (progress.stage === "blocked" || progress.stage === "error") guardStatus.textContent = "EON Guard: " + progress.message;
 });
 window.eonBuild.onProgress((progress) => {
   if (progress.status === "connecting") downloadStatus.textContent = "Connecting to FortForge…";
