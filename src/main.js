@@ -64,6 +64,19 @@ let callbackServer;
 let activeDownload = false;
 const importedBuildFile = path.join(app.getPath("userData"), "imported-build.json");
 
+const launchLogFile = path.join(app.getPath("userData"), "launch-diagnostics.log");
+
+function writeLaunchLog(event, details = {}) {
+  const entry = { time: new Date().toISOString(), event, ...details };
+  try {
+    fs.mkdirSync(path.dirname(launchLogFile), { recursive: true });
+    fs.appendFileSync(launchLogFile, JSON.stringify(entry) + "\\n", "utf8");
+  } catch (error) {
+    console.error("[EON launch diagnostics] Could not write log:", error.message);
+  }
+}
+
+
 function findFortniteExecutable(root) {
   const expected = path.join(root, "FortniteGame", "Binaries", "Win64", "FortniteClient-Win64-Shipping.exe");
   if (fs.existsSync(expected) && fs.statSync(expected).isFile()) return expected;
@@ -202,12 +215,13 @@ ipcMain.handle("build:play", async () => {
   const executable = path.resolve(saved.executable);
   if (path.basename(executable).toLowerCase() !== "fortniteclient-win64-shipping.exe" ||
       !fs.existsSync(executable) || !fs.statSync(executable).isFile()) {
+    writeLaunchLog("validation_failed", { executable, reason: "Missing or invalid Fortnite executable" });
     return { ok: false, message: "The saved Fortnite executable is missing or invalid. Import the build folder again." };
   }
 
-  // EON uses its own Discord-authenticated account and configured community backend.
-  // No Epic authentication or launcher handoff is requested or forwarded.
+  // EON starts the selected executable directly; it does not pass an Epic handoff.
   const gameArgs = [];
+  writeLaunchLog("launch_requested", { executable, workingDirectory: path.dirname(executable), arguments: gameArgs });
 
   try {
     await new Promise((resolve, reject) => {
@@ -217,18 +231,38 @@ ipcMain.handle("build:play", async () => {
         stdio: "ignore",
         windowsHide: false
       });
-      child.once("error", reject);
-      child.once("spawn", resolve);
+      child.once("error", (error) => {
+        writeLaunchLog("spawn_error", { executable, error: error.message, code: error.code || null });
+        reject(error);
+      });
+      child.once("spawn", () => {
+        writeLaunchLog("process_started", { executable, pid: child.pid || null });
+        resolve();
+      });
+      child.once("exit", (code, signal) => {
+        writeLaunchLog("process_exited", { executable, pid: child.pid || null, exitCode: code, signal });
+      });
       child.unref();
     });
     return {
       ok: true,
       localTestMode: true,
       authProvider: "discord",
-      message: "Fortnite was started by Eon. Discord authenticates your Eon account; online game access requires the game client and Sirius backend to support EON authentication."
+      diagnosticLog: launchLogFile,
+      message: "EON started the Fortnite process. The diagnostic log will record if it exits and its exit code; this does not confirm online authentication."
     };
   } catch (error) {
-    return { ok: false, message: error.message || "Windows could not start the Fortnite client." };
+    return { ok: false, diagnosticLog: launchLogFile, message: error.message || "Windows could not start the Fortnite client." };
+  }
+});
+
+ipcMain.handle("build:open-launch-log", async () => {
+  try {
+    if (!fs.existsSync(launchLogFile)) fs.writeFileSync(launchLogFile, "", "utf8");
+    const error = await shell.openPath(launchLogFile);
+    return { ok: !error, path: launchLogFile, message: error || null };
+  } catch (error) {
+    return { ok: false, path: launchLogFile, message: error.message || "Could not open the diagnostic log." };
   }
 });
 
