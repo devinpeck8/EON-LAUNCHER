@@ -120,39 +120,71 @@ function sendBuildProgress(payload) {
 }
 
 function startCallbackServer() {
-  if (callbackServer) return Promise.resolve();
+  if (callbackServer?.listening) return Promise.resolve();
   return new Promise((resolve, reject) => {
-    callbackServer = http.createServer(async (req, res) => {
-      const requestUrl = new URL(req.url, CALLBACK_URL);
-      if (requestUrl.pathname !== "/auth/callback") {
-        res.writeHead(404); res.end("Not found"); return;
+    const server = http.createServer(async (req, res) => {
+      let requestUrl;
+      try { requestUrl = new URL(req.url, CALLBACK_URL); }
+      catch { res.writeHead(400); res.end("Invalid sign-in callback."); return; }
+
+      // Some OAuth providers normalize a trailing slash; accept either form.
+      const callbackPath = requestUrl.pathname.replace(/\\/+$/, "") || "/";
+      if (callbackPath !== "/auth/callback" && callbackPath !== "/") {
+        res.writeHead(404); res.end("EON sign-in callback not found."); return;
       }
+
       const code = requestUrl.searchParams.get("code");
-      const errorDescription = requestUrl.searchParams.get("error_description") || requestUrl.searchParams.get("error");
+      const errorDescription = requestUrl.searchParams.get("error_description") ||
+        requestUrl.searchParams.get("error") ||
+        requestUrl.searchParams.get("error_message");
       if (errorDescription) {
+        writeLaunchLog("auth_callback_error", { message: errorDescription });
         res.writeHead(400, { "Content-Type": "text/html; charset=utf-8" });
-        res.end("<h2>Eon sign-in was not completed.</h2>You can close this tab and return to Eon Launcher.");
+        res.end("<!doctype html><html><body style='font-family:Arial;background:#100d19;color:white;padding:40px'><h2>EON sign-in was not completed.</h2><p>Return to EON Launcher and try again.</p></body></html>");
         sendAuth({ status: "error", message: errorDescription });
         return;
       }
       if (!code) {
-        res.writeHead(400); res.end("Missing authorization code."); return;
+        writeLaunchLog("auth_callback_missing_code", { path: callbackPath, queryKeys: [...requestUrl.searchParams.keys()] });
+        res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+        res.end("EON received the sign-in callback, but it did not contain an authorization code. Return to the launcher and try again.");
+        sendAuth({ status: "error", message: "The sign-in callback did not contain an authorization code. Check the Supabase redirect URL configuration." });
+        return;
       }
+
       try {
+        writeLaunchLog("auth_callback_received", { path: callbackPath });
         const { data, error } = await supabase.auth.exchangeCodeForSession(code);
         if (error) throw error;
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        const user = sessionData.session?.user || data.user;
+        if (!user) throw new Error("Discord authorized the request, but Supabase did not return a signed-in user session.");
+
+        const payload = { id: user.id, email: user.email || null, metadata: user.user_metadata || {} };
+        writeLaunchLog("auth_signed_in", { userId: user.id });
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-        res.end("<!doctype html><html><body style='font-family:Arial;background:#100d19;color:white;padding:40px'><h2>You're signed in to Eon.</h2><p>You can close this tab and return to Eon Launcher.</p></body></html>");
-        sendAuth({ status: "signed_in", user: data.user ? { id: data.user.id, email: data.user.email || null, metadata: data.user.user_metadata || {} } : null });
+        res.end("<!doctype html><html><body style='font-family:Arial;background:#100d19;color:white;padding:40px'><h2>You're signed in to EON.</h2><p>Your account is connected. You can close this tab and return to EON Launcher.</p></body></html>");
+        sendAuth({ status: "signed_in", user: payload });
       } catch (error) {
-        res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
-        res.end("Eon sign-in failed. Return to the launcher and try again.");
+        writeLaunchLog("auth_exchange_failed", { message: error.message || "Unknown OAuth exchange error" });
+        res.writeHead(400, { "Content-Type": "text/html; charset=utf-8" });
+        res.end("<!doctype html><html><body style='font-family:Arial;background:#100d19;color:white;padding:40px'><h2>EON could not finish signing you in.</h2><p>Return to the launcher and check the sign-in message.</p></body></html>");
         sendAuth({ status: "error", message: error.message || "Sign-in failed." });
       }
     });
-    callbackServer.once("error", reject);
-    callbackServer.listen(54321, "127.0.0.1", () => {
-      callbackServer.removeListener("error", reject);
+
+    const onError = (error) => {
+      callbackServer = null;
+      writeLaunchLog("auth_callback_server_error", { message: error.message, code: error.code || null });
+      reject(new Error(error.code === "EADDRINUSE"
+        ? "EON's sign-in callback port 54321 is already in use. Close any other EON instance and try again."
+        : "Could not start EON's sign-in callback: " + error.message));
+    };
+    server.once("error", onError);
+    server.listen(54321, "127.0.0.1", () => {
+      server.removeListener("error", onError);
+      callbackServer = server;
       resolve();
     });
   });
@@ -369,6 +401,7 @@ ipcMain.handle("backend:status", async () => {
 ipcMain.handle("auth:login", async () => {
   try {
     await startCallbackServer();
+    writeLaunchLog("auth_login_started", { redirectUri: CALLBACK_URL });
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "discord",
       options: { redirectTo: CALLBACK_URL, skipBrowserRedirect: true }
@@ -376,8 +409,11 @@ ipcMain.handle("auth:login", async () => {
     if (error) throw error;
     if (!data.url) throw new Error("Supabase did not return an authorization URL.");
     await shell.openExternal(data.url);
-    return { ok: true };
+    sendAuth({ status: "authorizing" });
+    return { ok: true, redirectUri: CALLBACK_URL };
   } catch (error) {
+    writeLaunchLog("auth_login_start_failed", { message: error.message || "Unknown error" });
+    sendAuth({ status: "error", message: error.message || "Could not start Discord sign-in." });
     return { ok: false, message: error.message || "Could not start Discord sign-in." };
   }
 });
