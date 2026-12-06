@@ -37,6 +37,7 @@ jobs:
         run: |
           node --check src/main.js
           node --check src/preload.js
+          node --check src/eon-guard.js
           node --check backend/src/server.js
 
       - name: Test EON account backend
@@ -49,6 +50,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: Eon-Launcher-V2-Windows-Installer
-          path: dist/Eon-Launcher-V2-Setup-2.2.0.exe
+          path: dist/Eon-Launcher-V2-Setup-2.3.0.exe
           if-no-files-found: error
           retention-days: 30
