@@ -4,7 +4,7 @@ Eon Launcher is a multi-platform project. The existing Electron Windows launcher
 
 ## Platforms
 
-- **Windows:** Existing Electron launcher. Build and release it using the existing **Build Eon Launcher for Windows** workflow in GitHub Actions.
+- **Windows:** Electron desktop launcher. The automatic **Build Eon Launcher V2 (Windows EXE)** workflow builds and uploads the installer; **Build Eon Launcher Desktop (Manual)** is a manual fallback build.
 - **iOS / iPadOS:** Expo + React Native app in `apps/ios`. It is a standalone mobile app and does not require the Windows launcher to be running.
 - **Xbox:** Not implemented. Xbox will need its own supported app implementation and Microsoft developer/distribution access.
 
@@ -18,7 +18,7 @@ npm start
 npm run build
 ```
 
-The existing Windows GitHub Actions workflow is unchanged.
+The Windows build uses Node.js 24 and current GitHub Actions v7 checkout, setup-node, and artifact actions. The installer build does not replace Fortnite/Easy Anti-Cheat authentication or guarantee that a legacy game client will pass its own anti-cheat checks.
 
 ## Build iOS / iPadOS
 

@@ -218,8 +218,8 @@ playButton.addEventListener("click", async () => {
   downloadStatus.textContent = "Starting Fortnite v12.41…";
   const result = await window.eonBuild.play();
   playButton.disabled = false;
-  if (result.ok) downloadStatus.textContent = "EON started Fortnite. Exit details will be saved to the launch diagnostic log.";
-  else downloadStatus.textContent = "Could not launch Fortnite: " + result.message;
+  if (result.ok) downloadStatus.textContent = result.message || "Windows accepted the Fortnite launch request. Check the game window and launch diagnostic log; anti-cheat and online sign-in are not verified by this message.";
+  else downloadStatus.textContent = "Could not start Fortnite: " + result.message;
 });
 downloadButton.addEventListener("click", async () => {
   downloadButton.disabled = true;
