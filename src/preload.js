@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld("eonBuild", {
   import: () => ipcRenderer.invoke("build:import"),
   getImported: () => ipcRenderer.invoke("build:get-imported"),
   play: () => ipcRenderer.invoke("build:play"),
+  openLaunchLog: () => ipcRenderer.invoke("build:open-launch-log"),
   onProgress: (callback) => {
     if (typeof callback !== "function") return () => {};
     const listener = (_event, payload) => callback(payload);
