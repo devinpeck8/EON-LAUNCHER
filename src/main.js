@@ -70,7 +70,7 @@ function writeLaunchLog(event, details = {}) {
   const entry = { time: new Date().toISOString(), event, ...details };
   try {
     fs.mkdirSync(path.dirname(launchLogFile), { recursive: true });
-    fs.appendFileSync(launchLogFile, JSON.stringify(entry) + "\\n", "utf8");
+    fs.appendFileSync(launchLogFile, JSON.stringify(entry) + "\n", "utf8");
   } catch (error) {
     console.error("[EON launch diagnostics] Could not write log:", error.message);
   }
