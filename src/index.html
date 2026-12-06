@@ -229,11 +229,20 @@ function setSignedOut() {
 }
 loginButton.addEventListener("click", async () => {
   loginButton.disabled = true;
-  showMessage("Opening Discord securely in your browser…");
-  const result = await window.eonAuth.login();
-  if (!result.ok) {
-    showMessage("Could not start sign-in: " + result.message + " Check the Eon redirect URL in Supabase Auth settings.");
+  showMessage("Preparing Discord sign-in…");
+  try {
+    if (!window.eonAuth || typeof window.eonAuth.login !== "function") {
+      throw new Error("EON's sign-in bridge did not load. Close and reopen the launcher.");
+    }
+    const result = await window.eonAuth.login();
+    if (!result || !result.ok) {
+      throw new Error(result?.message || "The launcher could not start Discord sign-in.");
+    }
+    showMessage("Discord sign-in opened in your default browser. Finish signing in there, then return to EON.");
+  } catch (error) {
+    showMessage("Discord sign-in could not start: " + (error?.message || String(error)));
     loginButton.disabled = false;
+    statusText.textContent = "DISCORD SIGN-IN ERROR";
   }
 });
 dashboardLogout.addEventListener("click", async () => {
