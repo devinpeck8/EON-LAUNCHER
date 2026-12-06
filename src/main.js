@@ -6,7 +6,6 @@ const fs = require("node:fs");
 const { Readable, Transform } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 const { createClient } = require("@supabase/supabase-js");
-const eonGuard = require("./eon-guard");
 
 const SUPABASE_URL = "https://psliqrenbdbwhdymaddr.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_mkm2AnvBv7gs0qj75SaLrA_ookWnBZV";
@@ -79,9 +78,10 @@ function writeLaunchLog(event, details = {}) {
 
 
 function findFortniteExecutable(root) {
-  const expected = path.join(root, "FortniteGame", "Binaries", "Win64", "FortniteLauncher.exe");
+  const filename = "FortniteClient-Win64-Shipping.exe";
+  const expected = path.join(root, "FortniteGame", "Binaries", "Win64", filename);
   if (fs.existsSync(expected) && fs.statSync(expected).isFile()) return expected;
-  const direct = path.join(root, "FortniteLauncher.exe");
+  const direct = path.join(root, filename);
   if (fs.existsSync(direct) && fs.statSync(direct).isFile()) return direct;
   let visited = 0;
   const queue = [{ dir: root, depth: 0 }];
@@ -94,7 +94,7 @@ function findFortniteExecutable(root) {
       visited++;
       if (visited >= 2500) break;
       const full = path.join(current.dir, entry.name);
-      if (entry.isFile() && entry.name.toLowerCase() === "fortnitelauncher.exe") return full;
+      if (entry.isFile() && entry.name.toLowerCase() === filename.toLowerCase()) return full;
       if (entry.isDirectory() && current.depth < 5 && ![".git", "node_modules", "$recycle.bin"].includes(entry.name.toLowerCase())) queue.push({ dir: full, depth: current.depth + 1 });
     }
   }
@@ -105,7 +105,7 @@ function readImportedBuild() {
   try {
     const saved = JSON.parse(fs.readFileSync(importedBuildFile, "utf8"));
     if (saved && saved.build === GAME_BUILD_LABEL && saved.executable &&
-        path.basename(saved.executable).toLowerCase() === "fortnitelauncher.exe" &&
+        path.basename(saved.executable).toLowerCase() === "fortniteclient-win64-shipping.exe" &&
         fs.existsSync(saved.executable)) return saved;
   } catch {}
   return null;
@@ -117,10 +117,6 @@ function sendAuth(payload) {
 
 function sendBuildProgress(payload) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("build:progress", payload);
-}
-
-function sendGuardProgress(payload) {
-  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("guard:progress", payload);
 }
 
 function startCallbackServer() {
@@ -195,7 +191,7 @@ function safeFilenameFromHeader(value) {
 
 ipcMain.handle("build:get-imported", async () => {
   const saved = readImportedBuild();
-  return saved ? { imported: true, folder: saved.folder, executable: saved.executable, guardInstalled: fs.existsSync(path.join(saved.folder, "EONGuard", "integrity-manifest.json")) } : { imported: false };
+  return saved ? { imported: true, folder: saved.folder, executable: saved.executable } : { imported: false };
 });
 
 ipcMain.handle("build:import", async () => {
@@ -207,7 +203,7 @@ ipcMain.handle("build:import", async () => {
   if (choice.canceled || !choice.filePaths.length) return { ok: false, cancelled: true };
   const selectedFolder = choice.filePaths[0];
   const executable = findFortniteExecutable(selectedFolder);
-  if (!executable) return { ok: false, message: "I couldn’t find FortniteLauncher.exe in that folder. Extract the downloaded build first, then select the main extracted Fortnite folder." };
+  if (!executable) return { ok: false, message: "I couldn’t find FortniteClient-Win64-Shipping.exe in that folder. Select the extracted Fortnite v12.41 build folder." };
 
   // Normalize the import root to the actual Fortnite build directory. Users may
   // select the archive's wrapper folder instead of the inner v12.41 folder.
@@ -217,19 +213,10 @@ ipcMain.handle("build:import", async () => {
     ? path.resolve(path.dirname(executable), "..", "..", "..")
     : selectedFolder;
 
-  let guard;
-  try {
-    sendGuardProgress({ stage: "installing", message: "Installing EON Guard and scanning executable files…" });
-    guard = await eonGuard.installOrVerify(folder, (progress) => sendGuardProgress({ stage: "scanning", ...progress }));
-  } catch (error) {
-    sendGuardProgress({ stage: "error", message: error.message || "EON Guard setup failed." });
-    return { ok: false, message: "EON Guard could not be installed: " + (error.message || "Unknown error") };
-  }
   const saved = { folder, executable, importedAt: new Date().toISOString(), build: GAME_BUILD_LABEL, buildNumber: GAME_BUILD };
   fs.mkdirSync(path.dirname(importedBuildFile), { recursive: true });
   fs.writeFileSync(importedBuildFile, JSON.stringify(saved, null, 2), "utf8");
-  sendGuardProgress({ stage: "complete", message: guard.message, files: guard.files });
-  return { ok: true, folder, executable, guard };
+  return { ok: true, folder, executable };
 });
 
 ipcMain.handle("build:play", async () => {
@@ -238,27 +225,13 @@ ipcMain.handle("build:play", async () => {
     return { ok: false, message: "Import the extracted Fortnite v12.41 build folder first." };
   }
   const executable = path.resolve(saved.executable);
-  if (path.basename(executable).toLowerCase() !== "fortnitelauncher.exe" ||
+  if (path.basename(executable).toLowerCase() !== "fortniteclient-win64-shipping.exe" ||
       !fs.existsSync(executable) || !fs.statSync(executable).isFile()) {
-    writeLaunchLog("validation_failed", { executable, reason: "Missing or invalid FortniteLauncher.exe" });
-    return { ok: false, message: "The saved FortniteLauncher.exe is missing or invalid. Import the build folder again." };
+    writeLaunchLog("validation_failed", { executable, reason: "Missing or invalid FortniteClient-Win64-Shipping.exe" });
+    return { ok: false, message: "The saved FortniteClient-Win64-Shipping.exe is missing or invalid. Import the build folder again." };
   }
 
-  sendGuardProgress({ stage: "checking", message: "Checking EON Guard integrity…" });
-  let guardResult;
-  try {
-    guardResult = await eonGuard.verify(saved.folder, (progress) => sendGuardProgress({ stage: "checking", ...progress }));
-  } catch (error) {
-    return { ok: false, message: "EON Guard check failed: " + (error.message || "Unknown error") };
-  }
-  if (!guardResult.ok) {
-    sendGuardProgress({ stage: "blocked", message: guardResult.message });
-    writeLaunchLog("guard_blocked", { executable, message: guardResult.message });
-    return { ok: false, guardBlocked: true, message: "EON Guard blocked launch: " + guardResult.message };
-  }
-  sendGuardProgress({ stage: "complete", message: guardResult.message, files: guardResult.files });
-
-  // Diagnostic test: start FortniteLauncher.exe directly after the EON Guard integrity check. This does not bypass or disable anti-cheat or Epic authentication.
+  // Diagnostic test: start FortniteClient-Win64-Shipping.exe directly. This does not bypass or disable anti-cheat or Epic authentication.
   const gameArgs = [];
   writeLaunchLog("launch_requested", { executable, workingDirectory: path.dirname(executable), arguments: gameArgs });
 
@@ -288,7 +261,7 @@ ipcMain.handle("build:play", async () => {
       localTestMode: true,
       authProvider: "discord",
       diagnosticLog: launchLogFile,
-      message: "EON started FortniteLauncher.exe. The diagnostic log will record if it exits; this does not confirm game startup or online authentication."
+      message: "Windows started FortniteClient-Win64-Shipping.exe. This confirms the process started, not that the game reached its menu or authenticated with Sirius."
     };
   } catch (error) {
     return { ok: false, diagnosticLog: launchLogFile, message: error.message || "Windows could not start the Fortnite client." };
