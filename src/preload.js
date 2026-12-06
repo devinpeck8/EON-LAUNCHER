@@ -6,12 +6,6 @@ contextBridge.exposeInMainWorld("eonBuild", {
   getImported: () => ipcRenderer.invoke("build:get-imported"),
   play: () => ipcRenderer.invoke("build:play"),
   openLaunchLog: () => ipcRenderer.invoke("build:open-launch-log"),
-  onGuardProgress: (callback) => {
-    if (typeof callback !== "function") return () => {};
-    const listener = (_event, payload) => callback(payload);
-    ipcRenderer.on("guard:progress", listener);
-    return () => ipcRenderer.removeListener("guard:progress", listener);
-  },
   onProgress: (callback) => {
     if (typeof callback !== "function") return () => {};
     const listener = (_event, payload) => callback(payload);
