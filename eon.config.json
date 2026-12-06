@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "product": {
+    "name": "EON Launcher",
+    "clientId": "eon-launcher-desktop"
+  },
+  "game": {
+    "id": "fortnite",
+    "version": "12.41",
+    "build": "12905909",
+    "displayName": "Fortnite Chapter 2 Season 2",
+    "executable": "FortniteGame\\Binaries\\Win64\\FortniteClient-Win64-Shipping.exe"
+  },
+  "backend": {
+    "name": "Sirius",
+    "baseUrl": "http://192.168.86.119:5555",
+    "profileApiUrl": "http://192.168.86.119:3210"
+  },
+  "branding": {
+    "splash": "Splash/Splash.png",
+    "icon": "assets/eon-icon.svg"
+  },
+  "authentication": {
+    "provider": "discord",
+    "redirectUri": "http://127.0.0.1:54321/auth/callback"
+  }
+}
