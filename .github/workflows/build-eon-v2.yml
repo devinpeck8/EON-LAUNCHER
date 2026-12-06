@@ -1,24 +1,25 @@
-name: Build Eon Launcher V2 (Windows EXE)
+name: Build EON Launcher (Rebuild)
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, eon-rebuild]
     paths:
       - "package.json"
+      - "eon.config.json"
       - "src/**"
       - "backend/**"
       - "assets/**"
+      - "Splash/**"
       - "scripts/**"
       - ".github/workflows/build-eon-v2.yml"
-      - ".github/workflows/publish-release.yml"
 
 permissions:
   contents: read
 
 jobs:
   windows-installer:
-    name: Build Eon Launcher V2 installer
+    name: Build EON Windows installer
     runs-on: windows-latest
     steps:
       - name: Check out repository
@@ -37,19 +38,18 @@ jobs:
         run: |
           node --check src/main.js
           node --check src/preload.js
-          node --check src/eon-guard.js
           node --check backend/src/server.js
 
       - name: Test EON account backend
         run: node --test backend/test/*.test.js
 
-      - name: Build Windows EXE installer
+      - name: Build Windows installer
         run: npm run build
 
-      - name: Upload V2 installer
+      - name: Upload installer
         uses: actions/upload-artifact@v7
         with:
-          name: Eon-Launcher-V2-Windows-Installer
+          name: EON-Windows-Installer
           path: dist/Eon-Launcher-V2-Setup-*.exe
           if-no-files-found: error
           retention-days: 30
