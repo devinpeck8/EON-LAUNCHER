@@ -7,6 +7,8 @@ on:
     paths:
       - "package.json"
       - "src/main.js"
+      - "src/build-utils.js"
+      - "tests/**"
       - "src/preload.js"
       - "src/index.html"
       - "build/installer.nsh"
@@ -36,6 +38,7 @@ jobs:
         shell: pwsh
         run: |
           node --check src/main.js
+          node --check src/build-utils.js
           node --check src/preload.js
           node --check backend/src/server.js
 
@@ -66,8 +69,10 @@ jobs:
           }
           Write-Host "Windows installer and runtime both register/verify eonlauncher://"
 
-      - name: Test EON account backend
-        run: node --test backend/test/*.test.js
+      - name: Test EON build importer and account backend
+        run: |
+          node --test tests/*.test.js
+          node --test backend/test/*.test.js
 
       - name: Build Windows installer
         run: npm run build
