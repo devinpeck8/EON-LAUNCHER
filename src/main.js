@@ -130,7 +130,7 @@ function writeAuthLog(event, details = {}) {
   const entry = { time: new Date().toISOString(), event, ...details };
   try {
     fs.mkdirSync(path.dirname(authLogFile), { recursive: true });
-    fs.appendFileSync(authLogFile, JSON.stringify(entry) + "\\n", "utf8");
+    fs.appendFileSync(authLogFile, JSON.stringify(entry) + "\n", "utf8");
   } catch (error) {
     console.error("[EON auth diagnostics] Could not write log:", error.message);
   }
@@ -159,7 +159,7 @@ function startCallbackServer() {
   return new Promise((resolve, reject) => {
     const server = http.createServer(async (req, res) => {
       const requestUrl = new URL(req.url, CALLBACK_URL);
-      if (req.method !== "GET" || requestUrl.pathname.replace(/\\/$/, "") !== "/auth/callback") {
+      if (req.method !== "GET" || requestUrl.pathname.replace(/\/$/, "") !== "/auth/callback") {
         res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
         res.end("Not found");
         return;
