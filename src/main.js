@@ -45,7 +45,7 @@ let supabase;
 function initializeSupabase() {
   supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: {
-      flowType: "pkce",
+      flowType: "implicit",
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
@@ -182,28 +182,33 @@ async function handleOAuthDeepLink(rawUrl) {
     return;
   }
 
+  // This desktop build deliberately uses Supabase's implicit callback response.
+  // It avoids the fragile PKCE-verifier handoff across an external browser and
+  // a Windows custom-protocol launch. Supabase returns short-lived session
+  // credentials in the URL fragment; the fragment is never sent to a web server.
+  const accessToken = fragment.get("access_token") || query.get("access_token");
+  const refreshToken = fragment.get("refresh_token") || query.get("refresh_token");
   const code = query.get("code") || fragment.get("code");
-  const accessToken = query.get("access_token") || fragment.get("access_token");
-  const refreshToken = query.get("refresh_token") || fragment.get("refresh_token");
   writeAuthLog("callback_received", {
     scheme: callback.protocol,
+    flow: "implicit",
     hasCode: Boolean(code),
     hasAccessToken: Boolean(accessToken),
     hasRefreshToken: Boolean(refreshToken)
   });
 
   try {
-    let authResult;
-    if (code) {
-      authResult = await supabase.auth.exchangeCodeForSession(code);
-    } else if (accessToken && refreshToken) {
-      // Compatibility with a provider callback using Supabase's implicit
-      // token response. Tokens are consumed in memory and never written to logs.
-      authResult = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
-    } else {
-      writeAuthLog("callback_missing_credentials", { queryKeys: [...query.keys()], fragmentKeys: [...fragment.keys()] });
-      throw new Error("Discord returned to EON, but the callback contained no authorization code or session tokens. Check the Supabase OAuth flow and redirect settings.");
+    if (!accessToken || !refreshToken) {
+      writeAuthLog("callback_missing_session_tokens", { queryKeys: [...query.keys()], fragmentKeys: [...fragment.keys()] });
+      if (code) {
+        throw new Error("Supabase returned an authorization code, but this EON build expects an implicit session response. Set the Supabase client OAuth flow to implicit for this desktop callback.");
+      }
+      throw new Error("Discord returned to EON without a complete session. Supabase did not provide both access_token and refresh_token in the callback fragment.");
     }
+    const authResult = await supabase.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken
+    });
     if (authResult?.error) throw authResult.error;
 
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
