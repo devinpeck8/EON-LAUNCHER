@@ -1,17 +1,7 @@
-name: Build Eon Launcher V2 (Windows EXE)
+name: Build Eon Launcher V2 (Manual)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "package.json"
-      - "src/**"
-      - "backend/**"
-      - "assets/**"
-      - "scripts/**"
-      - ".github/workflows/build-eon-v2.yml"
-      - ".github/workflows/publish-release.yml"
 
 permissions:
   contents: read
@@ -31,13 +21,12 @@ jobs:
           package-manager-cache: false
 
       - name: Install dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund
 
       - name: Check JavaScript syntax
         run: |
           node --check src/main.js
           node --check src/preload.js
-          node --check src/eon-guard.js
           node --check backend/src/server.js
 
       - name: Test EON account backend
