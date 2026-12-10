@@ -88,29 +88,7 @@ function writeLaunchLog(event, details = {}) {
 }
 
 
-function findFortniteExecutable(root) {
-  const filename = "FortniteClient-Win64-Shipping.exe";
-  const expected = path.join(root, "FortniteGame", "Binaries", "Win64", filename);
-  if (fs.existsSync(expected) && fs.statSync(expected).isFile()) return expected;
-  const direct = path.join(root, filename);
-  if (fs.existsSync(direct) && fs.statSync(direct).isFile()) return direct;
-  let visited = 0;
-  const queue = [{ dir: root, depth: 0 }];
-  while (queue.length && visited < 2500) {
-    const current = queue.shift();
-    if (current.depth > 5) continue;
-    let entries;
-    try { entries = fs.readdirSync(current.dir, { withFileTypes: true }); } catch { continue; }
-    for (const entry of entries) {
-      visited++;
-      if (visited >= 2500) break;
-      const full = path.join(current.dir, entry.name);
-      if (entry.isFile() && entry.name.toLowerCase() === filename.toLowerCase()) return full;
-      if (entry.isDirectory() && current.depth < 5 && ![".git", "node_modules", "$recycle.bin"].includes(entry.name.toLowerCase())) queue.push({ dir: full, depth: current.depth + 1 });
-    }
-  }
-  return null;
-}
+const { findFortniteExecutable } = require("./build-utils");
 
 function readImportedBuild() {
   try {
@@ -302,9 +280,14 @@ function readBuildLibrary() {
   const legacy = readImportedBuild();
   return { selectedId: legacy ? legacy.id || legacy.executable : null, builds: legacy ? [{ ...legacy, id: legacy.id || legacy.executable, name: path.basename(legacy.folder) || GAME_BUILD_LABEL }] : [] };
 }
+function writeJsonAtomically(filePath, value) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const temporary = filePath + ".tmp";
+  fs.writeFileSync(temporary, JSON.stringify(value, null, 2), "utf8");
+  fs.renameSync(temporary, filePath);
+}
 function writeBuildLibrary(library) {
-  fs.mkdirSync(path.dirname(buildLibraryFile), { recursive: true });
-  fs.writeFileSync(buildLibraryFile, JSON.stringify(library, null, 2), "utf8");
+  writeJsonAtomically(buildLibraryFile, library);
 }
 function normalizeBuildRoot(selectedPath, executable) {
   const executableDir = path.dirname(executable);
@@ -316,7 +299,14 @@ function normalizeBuildRoot(selectedPath, executable) {
   return fs.statSync(selectedPath).isDirectory() ? path.resolve(selectedPath) : executableDir;
 }
 function saveSelectedBuild(build) {
-  fs.writeFileSync(importedBuildFile, JSON.stringify(build, null, 2), "utf8");
+  writeJsonAtomically(importedBuildFile, build);
+}
+function getSelectedBuild() {
+  const library = readBuildLibrary();
+  const selected = library.builds.find((item) => item.id === library.selectedId);
+  if (selected && selected.executable && fs.existsSync(selected.executable)) return selected;
+  const legacy = readImportedBuild();
+  return legacy && legacy.executable && fs.existsSync(legacy.executable) ? legacy : null;
 }
 ipcMain.handle("build:get-imported", async () => {
   const saved = readImportedBuild();
@@ -324,7 +314,9 @@ ipcMain.handle("build:get-imported", async () => {
 });
 ipcMain.handle("build:list", async () => {
   const library = readBuildLibrary();
-  return { builds: library.builds.map((b) => ({ id: b.id, name: b.name, folder: b.folder, executable: b.executable, available: fs.existsSync(b.executable) })), selectedId: library.selectedId };
+  const builds = library.builds.map((b) => ({ id: b.id, name: b.name, folder: b.folder, executable: b.executable, available: Boolean(b.executable && fs.existsSync(b.executable)) }));
+  const selected = builds.find((b) => b.id === library.selectedId && b.available);
+  return { builds, selectedId: selected ? selected.id : null };
 });
 ipcMain.handle("build:select", async (_event, id) => {
   const library = readBuildLibrary();
@@ -403,45 +395,25 @@ ipcMain.handle("build:import-folder", async (_event, selectedPath) => {
 });
 
 ipcMain.handle("build:play", async () => {
-  const saved = readImportedBuild();
+  const saved = getSelectedBuild();
   if (!saved || !saved.executable) {
-    return { ok: false, message: "Import the extracted Fortnite v12.41 build folder first." };
+    writeLaunchLog("launch_rejected", { reason: "No selected, available build" });
+    return { ok: false, message: "Import a Fortnite build and select it before launching." };
   }
 
   const executable = path.resolve(saved.executable);
-  if (path.basename(executable).toLowerCase() !== "fortniteclient-win64-shipping.exe" ||
-      !fs.existsSync(executable) || !fs.statSync(executable).isFile()) {
+  let valid = false;
+  try { valid = path.basename(executable).toLowerCase() === "fortniteclient-win64-shipping.exe" && fs.statSync(executable).isFile(); } catch {}
+  if (!valid) {
     writeLaunchLog("validation_failed", { executable, reason: "Missing or invalid FortniteClient-Win64-Shipping.exe" });
-    return { ok: false, message: "The saved FortniteClient-Win64-Shipping.exe is missing or invalid. Import the build folder again." };
+    return { ok: false, message: "The selected Fortnite executable is missing or invalid. Import that build folder again." };
   }
 
   const workingDirectory = path.dirname(executable);
-  writeLaunchLog("launch_requested", {
-    executable,
-    workingDirectory,
-    launchMethod: "windows-shell",
-    arguments: []
-  });
+  writeLaunchLog("launch_requested", { executable, workingDirectory, launchMethod: "direct-process", arguments: [] });
 
-  // Ask Windows to open the executable through its normal shell launch path.
-  // This does not bypass Epic authentication, anti-cheat, or game protections.
-  try {
-    const shellError = await shell.openPath(executable);
-    if (!shellError) {
-      writeLaunchLog("shell_launch_accepted", { executable, workingDirectory });
-      return {
-        ok: true,
-        launchMethod: "windows-shell",
-        diagnosticLog: launchLogFile,
-        message: "Windows accepted the Fortnite launch request. If the game does not appear, open the Launch Log in EON Settings; the game may be exiting during startup or requiring its normal supported sign-in flow."
-      };
-    }
-    writeLaunchLog("shell_launch_failed", { executable, error: shellError });
-  } catch (error) {
-    writeLaunchLog("shell_launch_error", { executable, error: error.message || String(error) });
-  }
-
-  // Fallback to a direct process launch if the Windows shell could not open it.
+  // Start the selected executable with its own directory as the working directory.
+  // No authentication, anti-cheat, or game-protection bypass is performed.
   try {
     const child = spawn(executable, [], {
       cwd: workingDirectory,
@@ -449,32 +421,35 @@ ipcMain.handle("build:play", async () => {
       stdio: "ignore",
       windowsHide: false
     });
-    const spawnResult = await new Promise((resolve, reject) => {
+    const started = await new Promise((resolve, reject) => {
+      let settled = false;
       child.once("error", (error) => {
         writeLaunchLog("spawn_error", { executable, error: error.message, code: error.code || null });
-        reject(error);
+        if (!settled) { settled = true; reject(error); }
       });
       child.once("spawn", () => {
-        writeLaunchLog("process_started", { executable, pid: child.pid || null });
-        resolve({ pid: child.pid || null });
+        writeLaunchLog("process_started", { executable, pid: child.pid || null, workingDirectory });
+        if (!settled) { settled = true; resolve({ pid: child.pid || null }); }
       });
       child.once("exit", (code, signal) => {
         writeLaunchLog("process_exited", { executable, pid: child.pid || null, exitCode: code, signal });
+      });
+      child.once("close", (code, signal) => {
+        writeLaunchLog("process_closed", { executable, pid: child.pid || null, exitCode: code, signal });
       });
     });
     child.unref();
     return {
       ok: true,
-      launchMethod: "direct-process-fallback",
-      pid: spawnResult.pid,
+      pid: started.pid,
       diagnosticLog: launchLogFile,
-      message: "Windows started the Fortnite process using the fallback launch method. This does not confirm the game reached its menu or authenticated with Sirius."
+      message: "Fortnite process started. If it closes or shows an error, open EON Settings → Launch Log; process startup does not confirm Sirius authentication or successful gameplay."
     };
   } catch (error) {
     return {
       ok: false,
       diagnosticLog: launchLogFile,
-      message: "Windows could not open Fortnite: " + (error.message || String(error))
+      message: "Windows could not start Fortnite: " + (error.message || String(error))
     };
   }
 });
