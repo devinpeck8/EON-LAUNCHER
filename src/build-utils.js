@@ -54,4 +54,39 @@ function findFortniteExecutable(root, options = {}) {
   return null;
 }
 
-module.exports = { findFortniteExecutable };
+function detectBuildMetadata(root, executable) {
+  const haystack = [String(root || ""), String(executable || "")].join(path.sep);
+  const matches = [...haystack.matchAll(/\\+\\+Fortnite\\+Release-(\\d+(?:\\.\\d+)?|Cert)-CL-(\\d+)/gi)];
+  if (matches.length) {
+    const match = matches[matches.length - 1];
+    let version = match[1];
+    if (version !== "Cert" && /^\\d+\\.\\d$/.test(version)) version += "0";
+    return {
+      version,
+      changelist: match[2],
+      label: version === "Cert" ? "Fortnite Cert · CL " + match[2] : "Fortnite " + version + " · CL " + match[2]
+    };
+  }
+
+  const candidates = [
+    path.join(root, "FortniteGame", "Build", "Build.version"),
+    path.join(root, "Engine", "Build", "Build.version"),
+    path.join(path.dirname(executable || root), "..", "..", "..", "FortniteGame", "Build", "Build.version")
+  ];
+  for (const file of candidates) {
+    try {
+      const data = JSON.parse(fs.readFileSync(file, "utf8"));
+      const major = Number(data.MajorVersion);
+      const minor = Number(data.MinorVersion);
+      const patch = Number(data.PatchVersion);
+      const changelist = data.Changelist != null ? String(data.Changelist) : null;
+      if ([major, minor, patch].every(Number.isFinite) && (major || minor || patch)) {
+        const version = major + "." + minor + (patch ? "." + patch : "");
+        return { version, changelist, label: "Fortnite " + version + (changelist ? " · CL " + changelist : "") };
+      }
+    } catch {}
+  }
+  return { version: "Unknown", changelist: null, label: "Fortnite build · version unknown" };
+}
+
+module.exports = { findFortniteExecutable, detectBuildMetadata };

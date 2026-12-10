@@ -88,7 +88,7 @@ function writeLaunchLog(event, details = {}) {
 }
 
 
-const { findFortniteExecutable } = require("./build-utils");
+const { findFortniteExecutable, detectBuildMetadata } = require("./build-utils");
 
 function readImportedBuild() {
   try {
@@ -314,7 +314,7 @@ ipcMain.handle("build:get-imported", async () => {
 });
 ipcMain.handle("build:list", async () => {
   const library = readBuildLibrary();
-  const builds = library.builds.map((b) => ({ id: b.id, name: b.name, folder: b.folder, executable: b.executable, available: Boolean(b.executable && fs.existsSync(b.executable)) }));
+  const builds = library.builds.map((b) => ({ id: b.id, name: b.name, folder: b.folder, executable: b.executable, version: b.version || "Unknown", changelist: b.changelist || null, buildLabel: b.buildLabel || b.build || "Fortnite build", available: Boolean(b.executable && fs.existsSync(b.executable)) }));
   const selected = builds.find((b) => b.id === library.selectedId && b.available);
   return { builds, selectedId: selected ? selected.id : null };
 });
@@ -379,7 +379,7 @@ async function importBuildFolder(selectedPath) {
     }
     const folder = normalizeBuildRoot(folderPath, executable);
     const id = path.resolve(executable).toLowerCase();
-    const build = { id, name: path.basename(folder) || "Fortnite Build", folder, executable, importedAt: new Date().toISOString(), build: GAME_BUILD_LABEL, buildNumber: GAME_BUILD };
+    const metadata = detectBuildMetadata(folder, executable);\n    const build = { id, name: path.basename(folder) || "Fortnite Build", folder, executable, version: metadata.version, changelist: metadata.changelist, buildLabel: metadata.label, importedAt: new Date().toISOString(), build: metadata.label, buildNumber: metadata.changelist };
     const library = readBuildLibrary();
     const existing = library.builds.findIndex((item) => item.id === id);
     if (existing >= 0) library.builds[existing] = build;
@@ -388,7 +388,7 @@ async function importBuildFolder(selectedPath) {
     writeBuildLibrary(library);
     saveSelectedBuild(build);
     writeLaunchLog("build_imported", { folder, executable });
-    return { ok: true, imported: [{ id, name: build.name, folder, executable }] };
+    return { ok: true, imported: [{ id, name: build.name, folder, executable, version: build.version, changelist: build.changelist, buildLabel: build.buildLabel }] };
   } catch (error) {
     writeLaunchLog("build_import_failed", { selectedPath: String(selectedPath || ""), error: error.message || String(error) });
     return { ok: false, message: error.message || "EON could not import that folder." };
