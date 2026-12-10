@@ -45,7 +45,7 @@ let supabase;
 function initializeSupabase() {
   supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: {
-      flowType: "implicit",
+      flowType: "pkce",
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
@@ -182,35 +182,44 @@ async function handleOAuthDeepLink(rawUrl) {
     return;
   }
 
-  // This desktop build deliberately uses Supabase's implicit callback response.
-  // It avoids the fragile PKCE-verifier handoff across an external browser and
-  // a Windows custom-protocol launch. Supabase returns short-lived session
-  // credentials in the URL fragment; the fragment is never sent to a web server.
+  // Match the iOS app's Supabase PKCE flow exactly. Both platforms use
+  // eonlauncher://auth/callback; the one-time code is exchanged by this
+  // same Supabase client, which owns the PKCE verifier created at login.
+  const code = query.get("code") || fragment.get("code");
   const accessToken = fragment.get("access_token") || query.get("access_token");
   const refreshToken = fragment.get("refresh_token") || query.get("refresh_token");
-  const code = query.get("code") || fragment.get("code");
+  const verifierEntry = [...authStorage.entries()].find(([key]) => key.includes("code-verifier"));
   writeAuthLog("callback_received", {
     scheme: callback.protocol,
-    flow: "implicit",
+    flow: "pkce",
     hasCode: Boolean(code),
     hasAccessToken: Boolean(accessToken),
-    hasRefreshToken: Boolean(refreshToken)
+    hasRefreshToken: Boolean(refreshToken),
+    hasStoredPkceVerifier: Boolean(verifierEntry)
   });
 
   try {
-    if (!accessToken || !refreshToken) {
-      writeAuthLog("callback_missing_session_tokens", { queryKeys: [...query.keys()], fragmentKeys: [...fragment.keys()] });
-      if (code) {
-        throw new Error("Supabase returned an authorization code, but this EON build expects an implicit session response. Set the Supabase client OAuth flow to implicit for this desktop callback.");
+    let authResult;
+    if (code) {
+      if (!verifierEntry) {
+        throw new Error("The PKCE verifier is missing. Keep EON open while Discord opens and returns to the same EON installation, then try again.");
       }
-      throw new Error("Discord returned to EON without a complete session. Supabase did not provide both access_token and refresh_token in the callback fragment.");
+      authResult = await supabase.auth.exchangeCodeForSession(code);
+    } else if (accessToken && refreshToken) {
+      // Accept an implicit response only as a compatibility fallback; normal
+      // Windows and iOS sign-in uses the PKCE authorization-code exchange.
+      authResult = await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken
+      });
+    } else {
+      writeAuthLog("callback_missing_credentials", {
+        queryKeys: [...query.keys()],
+        fragmentKeys: [...fragment.keys()]
+      });
+      throw new Error("Supabase returned to EON without an authorization code. Check that eonlauncher://auth/callback is allowed in Supabase Redirect URLs.");
     }
-    const authResult = await supabase.auth.setSession({
-      access_token: accessToken,
-      refresh_token: refreshToken
-    });
     if (authResult?.error) throw authResult.error;
-
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
     if (sessionError) throw sessionError;
     const session = sessionData.session || authResult?.data?.session;
