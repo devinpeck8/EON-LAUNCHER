@@ -379,7 +379,8 @@ async function importBuildFolder(selectedPath) {
     }
     const folder = normalizeBuildRoot(folderPath, executable);
     const id = path.resolve(executable).toLowerCase();
-    const metadata = detectBuildMetadata(folder, executable);\n    const build = { id, name: path.basename(folder) || "Fortnite Build", folder, executable, version: metadata.version, changelist: metadata.changelist, buildLabel: metadata.label, importedAt: new Date().toISOString(), build: metadata.label, buildNumber: metadata.changelist };
+    const metadata = detectBuildMetadata(folder, executable);
+    const build = { id, name: path.basename(folder) || "Fortnite Build", folder, executable, version: metadata.version, changelist: metadata.changelist, buildLabel: metadata.label, importedAt: new Date().toISOString(), build: metadata.label, buildNumber: metadata.changelist };
     const library = readBuildLibrary();
     const existing = library.builds.findIndex((item) => item.id === id);
     if (existing >= 0) library.builds[existing] = build;
