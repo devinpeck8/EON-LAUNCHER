@@ -4,6 +4,9 @@ contextBridge.exposeInMainWorld("eonBuild", {
   download: () => ipcRenderer.invoke("build:download"),
   import: () => ipcRenderer.invoke("build:import"),
   getImported: () => ipcRenderer.invoke("build:get-imported"),
+  list: () => ipcRenderer.invoke("build:list"),
+  select: (id) => ipcRenderer.invoke("build:select", id),
+  remove: (id) => ipcRenderer.invoke("build:remove", id),
   play: () => ipcRenderer.invoke("build:play"),
   openLaunchLog: () => ipcRenderer.invoke("build:open-launch-log"),
   onProgress: (callback) => {
