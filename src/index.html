@@ -100,7 +100,7 @@ footer,.dash-bottom{color:#796e88}
   <button class="profile-refresh" id="profileRefresh" type="button">Refresh profile</button>
 </section>
 <div class="eon-home-tiles"><article class="eon-tile eon-tile-feature"><div class="eon-tile-kicker">YOUR LIBRARY</div><h2>Ready when you are.</h2><p>Manage your installed Fortnite legacy build, import a folder, or download the selected version.</p><button type="button" class="primary-action" data-go-page="library">Open game library →</button></article><article class="eon-tile"><div class="eon-tile-kicker">CURRENT TARGET</div><strong>12.41</strong><span>Chapter 2 · Season 2</span></article><article class="eon-tile"><div class="eon-tile-kicker">ACCOUNT</div><strong>Discord</strong><span>EON player profile</span></article></div></section>
-<section class="eon-page" data-eon-page="library" hidden><div class="eon-section-intro"><div><div class="eyebrow">GAME MANAGEMENT</div><h2>Your game library</h2><p>Import an existing install or download the selected legacy build.</p></div><span class="eon-version-chip">CHAPTER 2 · SEASON 2</span></div><section class="build-card"><div class="build-art"><div class="season">FORTNITE LEGACY · CHAPTER 2</div><h2>Season 2</h2><div>THE AGENCY · MIDAS · THE SHADOW</div></div><div class="build-details"><div class="card-kicker">AVAILABLE BUILD</div><h2>Chapter 2 Season 2 — v12.41</h2><p>Download the authorized FortForge build to your PC. Choose where to save the build file; the launcher will show download progress. To import an existing install, select its FortniteClient-Win64-Shipping.exe file.</p><div class="build-meta"><span>v12.41</span><span>UE4.24</span><span>PC BUILD</span></div><button id="downloadBuild" class="primary-action">↓ &nbsp; Download Build</button><button id="importBuild" class="secondary-action">＋ &nbsp; Import Fortnite Client (.exe)</button><button id="playBuild" class="primary-action" disabled style="margin-top:10px">▶ &nbsp; Launch EON</button><div id="buildLibraryList" class="build-library-list" aria-live="polite"></div>
+<section class="eon-page" data-eon-page="library" hidden><div class="eon-section-intro"><div><div class="eyebrow">GAME MANAGEMENT</div><h2>Your game library</h2><p>Import an existing install or download the selected legacy build.</p></div><span class="eon-version-chip">CHAPTER 2 · SEASON 2</span></div><section class="build-card"><div class="build-art"><div class="season">FORTNITE LEGACY · CHAPTER 2</div><h2>Season 2</h2><div>THE AGENCY · MIDAS · THE SHADOW</div></div><div class="build-details"><div class="card-kicker">AVAILABLE BUILD</div><h2>Chapter 2 Season 2 — v12.41</h2><p>Download the authorized FortForge build to your PC. Choose where to save the build file; the launcher will show download progress. To import an existing install, choose the extracted Fortnite build folder. EON will find FortniteClient-Win64-Shipping.exe inside it.</p><div class="build-meta"><span>v12.41</span><span>UE4.24</span><span>PC BUILD</span></div><button id="downloadBuild" class="primary-action">↓ &nbsp; Download Build</button><button id="importBuild" class="secondary-action">＋ &nbsp; Import Existing Build Folder</button><button id="playBuild" class="primary-action" disabled style="margin-top:10px">▶ &nbsp; Launch EON</button><div id="buildLibraryList" class="build-library-list" aria-live="polite"></div>
 <div class="dash-bottom"><span>EON LAUNCHER</span><span>Build hosted by FortForge</span></div>
 </section>
 <section class="eon-page" data-eon-page="leaderboards" hidden><div class="eon-section-intro"><div><div class="eyebrow">COMMUNITY</div><h2>Leaderboards</h2><p>Track community events and player rankings.</p></div></div><article class="eon-placeholder"><div class="eon-placeholder-icon">♜</div><h2>Leaderboards are not connected yet</h2><p>Sirius currently provides the Fortnite version endpoint, but EON does not yet have a leaderboard API for verified rankings. This screen is ready to connect when the EON community service supports it.</p></article></section>
@@ -343,7 +343,7 @@ buildLibraryList.addEventListener("click", async (event) => {
 importButton.addEventListener("click", async () => {
   if (importButton.disabled) return;
   importButton.disabled = true;
-  downloadStatus.textContent = "Choose the extracted Fortnite build folder…";
+  downloadStatus.textContent = "Choose your extracted Fortnite build folder…";
   try {
     const result = await window.eonBuild.import();
     if (result?.ok) {
@@ -360,7 +360,7 @@ importButton.addEventListener("click", async () => {
     downloadStatus.textContent = "Import failed: " + (error?.message || String(error));
   } finally {
     importButton.disabled = false;
-    importButton.textContent = "＋ Import Fortnite Client (.exe)";
+    importButton.textContent = "＋ Import Existing Build Folder";
   }
 });
 window.eonBuild.getImported().then(async (result) => {
