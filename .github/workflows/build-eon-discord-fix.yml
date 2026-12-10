@@ -1,0 +1,91 @@
+name: EON Windows Discord Callback Fix
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "src/main.js"
+      - "build/installer.nsh"
+      - ".github/workflows/build-eon-discord-fix.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-installer:
+    name: Build and verify EON Discord callback installer
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Check JavaScript syntax
+        shell: pwsh
+        run: |
+          node --check src/main.js
+          node --check src/preload.js
+          node --check backend/src/server.js
+
+      - name: Verify Windows URL protocol installer registration
+        shell: pwsh
+        run: |
+          $package = Get-Content package.json -Raw | ConvertFrom-Json
+          if ($package.build.nsis.include -ne "build/installer.nsh") {
+            throw "NSIS installer does not include build/installer.nsh"
+          }
+          $script = Get-Content build/installer.nsh -Raw
+          foreach ($required in @(
+            'customInstall',
+            'Software\\Classes\\eonlauncher',
+            'URL Protocol',
+            'shell\\open\\command',
+            '"%1"',
+            'customUnInstall',
+            'DeleteRegKey'
+          )) {
+            if (-not $script.Contains($required)) {
+              throw "Windows protocol registration is missing: $required"
+            }
+          }
+          $main = Get-Content src/main.js -Raw
+          if (-not $main.Contains('app.isDefaultProtocolClient("eonlauncher")')) {
+            throw "Runtime protocol registration verification is missing"
+          }
+          Write-Host "Windows installer and runtime both register/verify eonlauncher://"
+
+      - name: Test EON account backend
+        run: node --test backend/test/*.test.js
+
+      - name: Build Windows installer
+        run: npm run build
+
+      - name: Verify installer output
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem dist -Filter "Eon-Launcher-V2-Setup-*.exe" -File | Select-Object -First 1
+          if (-not $installer) {
+            throw "Windows installer EXE was not produced."
+          }
+          if ($installer.Length -lt 50000000) {
+            throw "Installer is unexpectedly small; refusing to publish an incomplete artifact."
+          }
+          Get-Item $installer.FullName | Select-Object FullName, Length
+
+      - name: Upload corrected Windows installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: EON-Windows-Discord-Callback-Fix
+          path: dist/Eon-Launcher-V2-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 30
