@@ -44,6 +44,14 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
-    }
+    },
+    "protocols": [
+      {
+        "name": "EON Launcher Authentication",
+        "schemes": [
+          "eonlauncher"
+        ]
+      }
+    ]
   }
 }
