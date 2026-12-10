@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld("eonBuild", {
   pickerRoots: () => ipcRenderer.invoke("build:picker-roots"),
   pickerList: (folderPath) => ipcRenderer.invoke("build:picker-list", folderPath),
   importFolder: (folderPath) => ipcRenderer.invoke("build:import-folder", folderPath),
+  chooseAndImport: () => ipcRenderer.invoke("build:choose-and-import"),
   getImported: () => ipcRenderer.invoke("build:get-imported"),
   list: () => ipcRenderer.invoke("build:list"),
   select: (id) => ipcRenderer.invoke("build:select", id),
