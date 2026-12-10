@@ -539,7 +539,16 @@ ipcMain.handle("auth:logout", async () => {
   return { ok: true };
 });
 
-app.setAsDefaultProtocolClient("eonlauncher");
+// NSIS registers this scheme during installation. Verify the Windows handler
+// at runtime as a second line of defense and record the result without secrets.
+const protocolRegistrationSucceeded = app.setAsDefaultProtocolClient("eonlauncher");
+writeAuthLog("protocol_registration", {
+  platform: process.platform,
+  packaged: app.isPackaged,
+  registrationCallSucceeded: protocolRegistrationSucceeded,
+  isDefaultHandler: app.isDefaultProtocolClient("eonlauncher"),
+  executable: process.execPath
+});
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) {
