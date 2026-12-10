@@ -56,11 +56,11 @@ function findFortniteExecutable(root, options = {}) {
 
 function detectBuildMetadata(root, executable) {
   const haystack = [String(root || ""), String(executable || "")].join(path.sep);
-  const matches = [...haystack.matchAll(/\\+\\+Fortnite\\+Release-(\\d+(?:\\.\\d+)?|Cert)-CL-(\\d+)/gi)];
+  const matches = [...haystack.matchAll(/\+\+Fortnite\+Release-(\d+(?:\.\d+)?|Cert)-CL-(\d+)/gi)];
   if (matches.length) {
     const match = matches[matches.length - 1];
     let version = match[1];
-    if (version !== "Cert" && /^\\d+\\.\\d$/.test(version)) version += "0";
+    if (version !== "Cert" && /^\d+\.\d$/.test(version)) version += "0";
     return {
       version,
       changelist: match[2],
