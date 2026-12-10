@@ -1,7 +1,6 @@
 const { app, BrowserWindow, shell, ipcMain, dialog, safeStorage } = require("electron");
 const { spawn } = require("node:child_process");
 const path = require("node:path");
-const http = require("node:http");
 const fs = require("node:fs");
 const { Readable, Transform } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
@@ -9,7 +8,7 @@ const { createClient } = require("@supabase/supabase-js");
 
 const SUPABASE_URL = "https://psliqrenbdbwhdymaddr.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_mkm2AnvBv7gs0qj75SaLrA_ookWnBZV";
-const CALLBACK_URL = "http://127.0.0.1:54321/auth/callback";
+const CALLBACK_URL = "eonlauncher://auth/callback";
 const GAME_VERSION = "12.41";
 const GAME_BUILD = "12905909";
 const GAME_BUILD_LABEL = "Fortnite Chapter 2 Season 2 v12.41";
@@ -71,8 +70,8 @@ function initializeSupabase() {
 }
 
 let mainWindow;
-let callbackServer;
 let activeDownload = false;
+let pendingOAuthUrl = null;
 const importedBuildFile = path.join(app.getPath("userData"), "imported-build.json");
 
 const launchLogFile = path.join(app.getPath("userData"), "launch-diagnostics.log");
@@ -147,88 +146,62 @@ function sendBuildProgress(payload) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("build:progress", payload);
 }
 
-function startCallbackServer() {
-  if (callbackServer?.listening) return Promise.resolve();
-
-  // A previous failed listen must not leave a truthy, unusable server reference.
-  if (callbackServer) {
-    try { callbackServer.close(); } catch {}
-    callbackServer = null;
+async function handleOAuthDeepLink(rawUrl) {
+  if (!supabase) {
+    pendingOAuthUrl = rawUrl;
+    return;
+  }
+  let callback;
+  try {
+    callback = new URL(rawUrl);
+  } catch {
+    writeAuthLog("callback_invalid_url");
+    return;
+  }
+  if (callback.protocol !== "eonlauncher:" || callback.hostname !== "auth" || callback.pathname.replace(/\/$/, "") !== "/callback") {
+    writeAuthLog("callback_invalid_route");
+    return;
   }
 
-  return new Promise((resolve, reject) => {
-    const server = http.createServer(async (req, res) => {
-      const requestUrl = new URL(req.url, CALLBACK_URL);
-      if (req.method !== "GET" || requestUrl.pathname.replace(/\/$/, "") !== "/auth/callback") {
-        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-        res.end("Not found");
-        return;
-      }
+  const errorDescription = callback.searchParams.get("error_description") || callback.searchParams.get("error");
+  if (errorDescription) {
+    writeAuthLog("oauth_provider_error", { message: errorDescription });
+    sendAuth({ status: "error", message: errorDescription });
+    return;
+  }
+  const code = callback.searchParams.get("code");
+  if (!code) {
+    writeAuthLog("callback_missing_code", { queryKeys: [...callback.searchParams.keys()] });
+    sendAuth({ status: "error", message: "The Discord return link did not include an authorization code. Check the Supabase redirect URL allow-list." });
+    return;
+  }
 
-      const code = requestUrl.searchParams.get("code");
-      const errorDescription = requestUrl.searchParams.get("error_description") || requestUrl.searchParams.get("error");
-      if (errorDescription) {
-        writeAuthLog("oauth_provider_error", { message: errorDescription });
-        res.writeHead(400, { "Content-Type": "text/html; charset=utf-8" });
-        res.end("<!doctype html><html><body><h2>EON sign-in was not completed.</h2><p>Return to EON Launcher and try again.</p></body></html>");
-        sendAuth({ status: "error", message: errorDescription });
-        return;
-      }
-      if (!code) {
-        writeAuthLog("callback_missing_code", { queryKeys: [...requestUrl.searchParams.keys()] });
-        res.writeHead(400, { "Content-Type": "text/html; charset=utf-8" });
-        res.end("<!doctype html><html><body><h2>EON did not receive the sign-in code.</h2><p>Return to EON Launcher and check its authentication redirect settings.</p></body></html>");
-        sendAuth({ status: "error", message: "The sign-in callback did not include an authorization code. Check the Supabase redirect URL allow-list." });
-        return;
-      }
-
-      writeAuthLog("callback_received");
-      try {
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
-        if (error) throw error;
-
-        // Confirm the PKCE exchange created a usable session before updating the UI.
-        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError) throw sessionError;
-        const session = sessionData.session;
-        if (!session?.access_token || !session.user?.id) {
-          throw new Error("Discord returned to EON, but Supabase did not create a valid session. Verify the OAuth redirect configuration.");
-        }
-        await persistAuthStorage();
-
-        const user = {
-          id: session.user.id,
-          email: session.user.email || null,
-          metadata: session.user.user_metadata || {}
-        };
-        writeAuthLog("session_established", { userId: user.id, provider: session.user.app_metadata?.provider || "unknown" });
-        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-        res.end("<!doctype html><html><head><meta charset='utf-8'><title>EON sign-in complete</title></head><body style='font-family:Arial;background:#100d19;color:white;padding:40px'><h2>You're signed in to EON.</h2><p>Return to EON Launcher. You can close this browser tab.</p></body></html>");
-        sendAuth({ status: "signed_in", user });
-      } catch (error) {
-        writeAuthLog("code_exchange_failed", { message: error.message || "Unknown Supabase exchange error" });
-        res.writeHead(400, { "Content-Type": "text/html; charset=utf-8" });
-        res.end("<!doctype html><html><body><h2>EON sign-in failed.</h2><p>Return to the launcher and try again. Check the authentication diagnostics if this continues.</p></body></html>");
-        sendAuth({ status: "error", message: error.message || "Supabase could not complete the Discord sign-in." });
-      }
-    });
-
-    const onListenError = (error) => {
-      callbackServer = null;
-      writeAuthLog("callback_server_error", { code: error.code || null, message: error.message });
-      try { server.close(); } catch {}
-      reject(new Error(error.code === "EADDRINUSE"
-        ? "EON's sign-in callback port 54321 is already in use. Close any other EON Launcher instance and try again."
-        : "EON could not start its local sign-in callback: " + error.message));
+  writeAuthLog("callback_received", { scheme: "eonlauncher" });
+  try {
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) throw error;
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const session = sessionData.session;
+    if (!session?.access_token || !session.user?.id) {
+      throw new Error("Discord returned to EON, but Supabase did not create a valid session.");
+    }
+    await persistAuthStorage();
+    const user = {
+      id: session.user.id,
+      email: session.user.email || null,
+      metadata: session.user.user_metadata || {}
     };
-    server.once("error", onListenError);
-    server.listen(54321, "127.0.0.1", () => {
-      server.removeListener("error", onListenError);
-      callbackServer = server;
-      writeAuthLog("callback_server_ready", { address: "127.0.0.1", port: 54321 });
-      resolve();
-    });
-  });
+    writeAuthLog("session_established", { userId: user.id, provider: session.user.app_metadata?.provider || "unknown" });
+    sendAuth({ status: "signed_in", user });
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  } catch (error) {
+    writeAuthLog("code_exchange_failed", { message: error.message || "Unknown Supabase exchange error" });
+    sendAuth({ status: "error", message: error.message || "Supabase could not complete Discord sign-in." });
+  }
 }
 
 async function createWindow() {
@@ -447,7 +420,6 @@ ipcMain.handle("backend:status", async () => {
 
 ipcMain.handle("auth:login", async () => {
   try {
-    await startCallbackServer();
     writeAuthLog("login_started", { provider: "discord", redirectUri: CALLBACK_URL });
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "discord",
@@ -515,15 +487,41 @@ ipcMain.handle("auth:logout", async () => {
   return { ok: true };
 });
 
+app.setAsDefaultProtocolClient("eonlauncher");
+
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on("second-instance", (_event, commandLine) => {
+    const deepLink = commandLine.find((arg) => arg.startsWith("eonlauncher://"));
+    if (deepLink) handleOAuthDeepLink(deepLink);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+  app.on("open-url", (event, url) => {
+    event.preventDefault();
+    handleOAuthDeepLink(url);
+  });
+}
+
 app.whenReady().then(async () => {
   await loadAuthStorage();
   initializeSupabase();
   await createWindow();
+  const startupDeepLink = process.argv.find((arg) => arg.startsWith("eonlauncher://"));
+  if (startupDeepLink) await handleOAuthDeepLink(startupDeepLink);
+  if (pendingOAuthUrl) {
+    const queuedUrl = pendingOAuthUrl;
+    pendingOAuthUrl = null;
+    await handleOAuthDeepLink(queuedUrl);
+  }
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
 app.on("window-all-closed", () => {
-  if (callbackServer) callbackServer.close();
   if (process.platform !== "darwin") app.quit();
 });
