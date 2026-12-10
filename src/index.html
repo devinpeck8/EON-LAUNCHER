@@ -107,6 +107,29 @@ footer,.dash-bottom{color:#796e88}
 <section class="eon-page" data-eon-page="settings" hidden><div class="eon-section-intro"><div><div class="eyebrow">PREFERENCES</div><h2>Launcher settings</h2><p>View your current EON configuration and diagnostics.</p></div></div><div class="eon-settings-grid"><article class="eon-setting"><div class="eon-tile-kicker">BACKEND</div><h3>Sirius server</h3><p>192.168.86.119:5555</p><span class="eon-setting-note">Connection status is checked from Home. Server address is read-only in this build.</span></article><article class="eon-setting"><div class="eon-tile-kicker">GAME BUILD</div><h3>Fortnite v12.41</h3><p>Chapter 2 · Season 2 · CL 12905909</p><span class="eon-setting-note">Selected target build for EON.</span></article><article class="eon-setting"><div class="eon-tile-kicker">DIAGNOSTICS</div><h3>Launch log</h3><p>Review Windows process start and exit events.</p><button id="settingsLaunchLog" class="secondary-action">Open launch diagnostic log</button></article></div></section></div></main>
 <script>
 const loginButton = document.getElementById("discordLogin");
+const earlyLoginMessage = document.getElementById("message");
+const earlyLoginStatus = document.getElementById("statusText");
+loginButton.addEventListener("click", async () => {
+  loginButton.disabled = true;
+  loginButton.textContent = "Connecting to Discord…";
+  earlyLoginMessage.textContent = "Starting EON's Discord sign-in. Your browser should open shortly.";
+  earlyLoginMessage.style.display = "block";
+  earlyLoginStatus.textContent = "STARTING DISCORD SIGN-IN";
+  try {
+    if (!window.eonAuth || typeof window.eonAuth.login !== "function") {
+      throw new Error("EON's desktop sign-in bridge is missing. Reinstall the latest Windows build.");
+    }
+    const result = await window.eonAuth.login();
+    if (!result?.ok) throw new Error(result?.message || "The launcher could not open Discord sign-in.");
+    earlyLoginMessage.textContent = "Browser opened. Finish Discord authorization, then return here. Keep EON open.";
+    earlyLoginStatus.textContent = "WAITING FOR DISCORD";
+  } catch (error) {
+    earlyLoginMessage.textContent = "Sign-in could not start: " + (error?.message || String(error));
+    earlyLoginStatus.textContent = "DISCORD SIGN-IN ERROR";
+    loginButton.innerHTML = '<span class="discord-mark">◉</span> Continue with Discord';
+    loginButton.disabled = false;
+  }
+});
 document.querySelectorAll(".eon-nav-btn").forEach((button) => button.addEventListener("click", () => showEonPage(button.dataset.page)));
 document.querySelectorAll("[data-go-page]").forEach((button) => button.addEventListener("click", () => showEonPage(button.dataset.goPage)));
 function showEonPage(page) {
@@ -227,24 +250,7 @@ function setSignedOut() {
   statusText.textContent = "LAUNCHER READY · DISCORD SIGN-IN CONNECTED";
   message.style.display = "none";
 }
-loginButton.addEventListener("click", async () => {
-  loginButton.disabled = true;
-  showMessage("Preparing Discord sign-in…");
-  try {
-    if (!window.eonAuth || typeof window.eonAuth.login !== "function") {
-      throw new Error("EON's sign-in bridge did not load. Close and reopen the launcher.");
-    }
-    const result = await window.eonAuth.login();
-    if (!result || !result.ok) {
-      throw new Error(result?.message || "The launcher could not start Discord sign-in.");
-    }
-    showMessage("Discord sign-in opened in your default browser. Finish signing in there, then return to EON.");
-  } catch (error) {
-    showMessage("Discord sign-in could not start: " + (error?.message || String(error)));
-    loginButton.disabled = false;
-    statusText.textContent = "DISCORD SIGN-IN ERROR";
-  }
-});
+
 dashboardLogout.addEventListener("click", async () => {
   const result = await window.eonAuth.logout();
   if (result.ok) setSignedOut();
