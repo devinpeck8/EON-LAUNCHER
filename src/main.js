@@ -306,11 +306,14 @@ function writeBuildLibrary(library) {
   fs.mkdirSync(path.dirname(buildLibraryFile), { recursive: true });
   fs.writeFileSync(buildLibraryFile, JSON.stringify(library, null, 2), "utf8");
 }
-function normalizeBuildRoot(selectedFolder, executable) {
-  const parts = path.normalize(path.dirname(executable)).split(path.sep);
+function normalizeBuildRoot(selectedPath, executable) {
+  const executableDir = path.dirname(executable);
+  const parts = path.normalize(executableDir).split(path.sep);
   const tail = parts.slice(-3).map((part) => part.toLowerCase());
-  return tail[0] === "fortnitegame" && tail[1] === "binaries" && tail[2] === "win64"
-    ? path.resolve(path.dirname(executable), "..", "..", "..") : selectedFolder;
+  if (tail[0] === "fortnitegame" && tail[1] === "binaries" && tail[2] === "win64") {
+    return path.resolve(executableDir, "..", "..", "..");
+  }
+  return fs.statSync(selectedPath).isDirectory() ? path.resolve(selectedPath) : executableDir;
 }
 function saveSelectedBuild(build) {
   fs.writeFileSync(importedBuildFile, JSON.stringify(build, null, 2), "utf8");
@@ -346,17 +349,24 @@ ipcMain.handle("build:remove", async (_event, id) => {
 });
 ipcMain.handle("build:import", async () => {
   const choice = await dialog.showOpenDialog(mainWindow, {
-    title: "Select one or more extracted Fortnite build folders",
-    buttonLabel: "Import build folders",
-    properties: ["openDirectory", "multiSelections"]
+    title: "Select Fortnite build folders OR FortniteClient-Win64-Shipping.exe",
+    buttonLabel: "Import selected build",
+    properties: ["openFile", "openDirectory", "multiSelections"],
+    filters: [{ name: "Fortnite Windows client", extensions: ["exe"] }]
   });
   if (choice.canceled || !choice.filePaths.length) return { ok: false, cancelled: true };
   const library = readBuildLibrary();
   const imported = [], rejected = [];
-  for (const selectedFolder of choice.filePaths) {
-    const executable = findFortniteExecutable(selectedFolder);
-    if (!executable) { rejected.push(path.basename(selectedFolder)); continue; }
-    const folder = normalizeBuildRoot(selectedFolder, executable);
+  for (const selectedPath of choice.filePaths) {
+    let executable = null;
+    try {
+      const stat = fs.statSync(selectedPath);
+      executable = stat.isFile()
+        ? (path.basename(selectedPath).toLowerCase() === "fortniteclient-win64-shipping.exe" ? selectedPath : null)
+        : findFortniteExecutable(selectedPath);
+    } catch {}
+    if (!executable) { rejected.push(path.basename(selectedPath)); continue; }
+    const folder = normalizeBuildRoot(selectedPath, executable);
     const id = path.resolve(executable).toLowerCase();
     const build = { id, name: path.basename(folder) || "Fortnite Build", folder, executable, importedAt: new Date().toISOString(), build: GAME_BUILD_LABEL, buildNumber: GAME_BUILD };
     const existing = library.builds.findIndex((b) => b.id === id);
