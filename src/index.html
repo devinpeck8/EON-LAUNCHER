@@ -109,6 +109,40 @@ footer,.dash-bottom{color:#796e88}
 const loginButton = document.getElementById("discordLogin");
 const earlyLoginMessage = document.getElementById("message");
 const earlyLoginStatus = document.getElementById("statusText");
+let authSessionWatch = null;
+let authSessionWatchAttempts = 0;
+function stopAuthSessionWatch() {
+  if (authSessionWatch) clearInterval(authSessionWatch);
+  authSessionWatch = null;
+  authSessionWatchAttempts = 0;
+}
+function startAuthSessionWatch() {
+  stopAuthSessionWatch();
+  authSessionWatchAttempts = 0;
+  // IPC notifications can be missed while Electron is reopening the app from
+  // a custom-protocol URL. Poll the main-process Supabase session as a
+  // reliable fallback until the callback has completed.
+  authSessionWatch = setInterval(async () => {
+    authSessionWatchAttempts += 1;
+    try {
+      const session = await window.eonAuth.getSession();
+      if (session?.signedIn && session.user) {
+        stopAuthSessionWatch();
+        setSignedIn(session.user);
+        return;
+      }
+    } catch (error) {
+      console.warn("EON session check failed:", error?.message || error);
+    }
+    if (authSessionWatchAttempts >= 90) {
+      stopAuthSessionWatch();
+      loginButton.disabled = false;
+      loginButton.innerHTML = '<span class="discord-mark">◉</span> Continue with Discord';
+      earlyLoginStatus.textContent = "SIGN-IN STATUS NOT CONFIRMED";
+      earlyLoginMessage.textContent = "Discord returned, but EON could not confirm your session. Try signing in again.";
+    }
+  }, 1000);
+}
 loginButton.addEventListener("click", async () => {
   loginButton.disabled = true;
   loginButton.textContent = "Connecting to Discord…";
@@ -123,6 +157,7 @@ loginButton.addEventListener("click", async () => {
     if (!result?.ok) throw new Error(result?.message || "The launcher could not open Discord sign-in.");
     earlyLoginMessage.textContent = "Browser opened. Finish Discord authorization, then return here. Keep EON open.";
     earlyLoginStatus.textContent = "WAITING FOR DISCORD";
+    startAuthSessionWatch();
   } catch (error) {
     earlyLoginMessage.textContent = "Sign-in could not start: " + (error?.message || String(error));
     earlyLoginStatus.textContent = "DISCORD SIGN-IN ERROR";
@@ -318,6 +353,8 @@ logoutButton.addEventListener("click", async () => {
   else showMessage("Sign out failed: " + result.message);
 });
 window.eonAuth.onState((state) => {
+  if (state.status === "signed_in") stopAuthSessionWatch();
+  if (state.status === "signed_out" || state.status === "error") stopAuthSessionWatch();
   if (state.status === "signed_in") setSignedIn(state.user);
   else if (state.status === "signed_out") setSignedOut();
   else if (state.status === "error") {
