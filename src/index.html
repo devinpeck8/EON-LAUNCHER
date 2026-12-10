@@ -349,6 +349,8 @@ async function refreshBuildLibrary() {
   buildLibraryList.innerHTML = "";
   if (!library.builds.length) {
     buildLibraryList.innerHTML = '<p class="eon-setting-note">No imported builds yet. Import one or more extracted build folders.</p>';
+    playButton.disabled = true;
+    playButton.textContent = "▶ Launch EON";
     return;
   }
   for (const build of library.builds) {
@@ -490,7 +492,9 @@ folderPickerSelect.addEventListener("click", async () => {
     folderPicker.hidden = true;
     importButton.textContent = "＋ Import More Builds";
     downloadStatus.textContent = "Imported " + result.imported[0].name + ". Fortnite executable found and selected.";
+    folderPickerStatus.textContent = "Import complete.";
     await refreshBuildLibrary();
+    playButton.disabled = false;
   } catch (error) {
     folderPickerStatus.textContent = "Import failed: " + (error?.message || String(error));
     folderPickerSelect.disabled = false;
