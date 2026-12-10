@@ -33,6 +33,25 @@ main{min-height:calc(100vh - 76px);display:grid;grid-template-columns:1.1fr .9fr
 .dash-bottom{display:flex;justify-content:space-between;gap:16px;color:#81768f;font-size:11px;margin-top:24px}
 @media(max-width:800px){.build-card{grid-template-columns:1fr}.dash-heading{align-items:flex-start;flex-direction:column}.dash-heading h1{font-size:29px}}
 footer{grid-column:1/-1;color:#6f657b;font-size:10px;letter-spacing:1.3px;margin-top:18px;display:flex;justify-content:space-between}@media(max-width:800px){main{grid-template-columns:1fr;gap:38px;padding-top:48px}.login-card{justify-self:start;max-width:100%}.top-note{display:none}footer{gap:10px;flex-wrap:wrap}}
+</style><style>
+#folderPicker[hidden]{display:none!important}
+#folderPicker{position:fixed;inset:0;z-index:99999;background:rgba(5,3,12,.86);display:flex;align-items:center;justify-content:center;padding:22px}
+.folder-picker-panel{width:min(760px,96vw);height:min(620px,88vh);display:flex;flex-direction:column;background:#171121;border:1px solid #8053b7;border-radius:16px;box-shadow:0 24px 90px #000b;overflow:hidden;color:#f5edff}
+.folder-picker-head{padding:20px 22px;border-bottom:1px solid #ffffff18}
+.folder-picker-head h2{margin:0 0 6px;font-size:21px}
+.folder-picker-head p{margin:0;color:#b9a9cc;font-size:12px}
+.folder-picker-toolbar{display:flex;gap:9px;padding:12px 18px;align-items:center;border-bottom:1px solid #ffffff15}
+.folder-picker-toolbar button,.folder-picker-actions button{border:1px solid #ffffff25;background:#ffffff0c;color:#eee2ff;border-radius:8px;padding:9px 13px;cursor:pointer}
+#folderPickerPath{font-size:12px;color:#cbb5e8;overflow-wrap:anywhere;flex:1}
+#folderPickerItems{overflow:auto;flex:1;padding:10px 14px}
+.folder-picker-item{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:12px 13px;border:0;border-radius:8px;background:transparent;color:#eee5ff;cursor:pointer}
+.folder-picker-item:hover{background:#8e54d52b}
+.folder-picker-item span:first-child{font-size:18px}
+.folder-picker-empty{padding:22px;color:#bbaacb;font-size:13px}
+.folder-picker-status{min-height:22px;padding:0 20px;color:#d4b7ff;font-size:12px}
+.folder-picker-actions{display:flex;justify-content:space-between;gap:10px;padding:14px 18px;border-top:1px solid #ffffff18}
+.folder-picker-actions .folder-picker-primary{background:linear-gradient(100deg,#8747d9,#b16cff);border:0;color:white;font-weight:800}
+.folder-picker-actions button:disabled{opacity:.45;cursor:not-allowed}
 </style>
 <style>
 .profile-panel{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:20px 24px;margin:0 0 22px;border:1px solid #ffffff18;border-radius:16px;background:linear-gradient(120deg,#21182fdd,#15101fee)}
@@ -105,6 +124,15 @@ footer,.dash-bottom{color:#796e88}
 </section>
 <section class="eon-page" data-eon-page="leaderboards" hidden><div class="eon-section-intro"><div><div class="eyebrow">COMMUNITY</div><h2>Leaderboards</h2><p>Track community events and player rankings.</p></div></div><article class="eon-placeholder"><div class="eon-placeholder-icon">♜</div><h2>Leaderboards are not connected yet</h2><p>Sirius currently provides the Fortnite version endpoint, but EON does not yet have a leaderboard API for verified rankings. This screen is ready to connect when the EON community service supports it.</p></article></section>
 <section class="eon-page" data-eon-page="settings" hidden><div class="eon-section-intro"><div><div class="eyebrow">PREFERENCES</div><h2>Launcher settings</h2><p>View your current EON configuration and diagnostics.</p></div></div><div class="eon-settings-grid"><article class="eon-setting"><div class="eon-tile-kicker">BACKEND</div><h3>Sirius server</h3><p>192.168.86.119:5555</p><span class="eon-setting-note">Connection status is checked from Home. Server address is read-only in this build.</span></article><article class="eon-setting"><div class="eon-tile-kicker">GAME BUILD</div><h3>Fortnite v12.41</h3><p>Chapter 2 · Season 2 · CL 12905909</p><span class="eon-setting-note">Selected target build for EON.</span></article><article class="eon-setting"><div class="eon-tile-kicker">DIAGNOSTICS</div><h3>Launch log</h3><p>Review Windows process start and exit events.</p><button id="settingsLaunchLog" class="secondary-action">Open launch diagnostic log</button></article></div></section></div></main>
+<div id="folderPicker" hidden role="dialog" aria-modal="true" aria-labelledby="folderPickerTitle">
+ <section class="folder-picker-panel">
+  <div class="folder-picker-head"><h2 id="folderPickerTitle">Import Fortnite Build</h2><p>Browse your PC and choose the extracted Fortnite build folder. EON will locate the game executable inside it.</p></div>
+  <div class="folder-picker-toolbar"><button id="folderPickerUp" type="button">↑ Up</button><div id="folderPickerPath">This PC</div></div>
+  <div id="folderPickerItems"><div class="folder-picker-empty">Loading drives…</div></div>
+  <div id="folderPickerStatus" class="folder-picker-status" aria-live="polite"></div>
+  <div class="folder-picker-actions"><button id="folderPickerCancel" type="button">Cancel</button><button id="folderPickerSelect" class="folder-picker-primary" type="button" disabled>Use This Folder</button></div>
+ </section>
+</div>
 <script>
 const loginButton = document.getElementById("discordLogin");
 window.addEventListener("error", (event) => {
@@ -340,27 +368,108 @@ buildLibraryList.addEventListener("click", async (event) => {
   }
   await refreshBuildLibrary();
 });
-importButton.addEventListener("click", async () => {
-  if (importButton.disabled) return;
-  importButton.disabled = true;
-  downloadStatus.textContent = "Choose your extracted Fortnite build folder…";
+const folderPicker = document.getElementById("folderPicker");
+const folderPickerItems = document.getElementById("folderPickerItems");
+const folderPickerPath = document.getElementById("folderPickerPath");
+const folderPickerStatus = document.getElementById("folderPickerStatus");
+const folderPickerUp = document.getElementById("folderPickerUp");
+const folderPickerSelect = document.getElementById("folderPickerSelect");
+let activePickerPath = null;
+let activePickerParent = null;
+async function showFolderPicker(pathToOpen = null) {
+  folderPicker.hidden = false;
+  folderPickerStatus.textContent = "Choose the folder containing your Fortnite installation.";
+  folderPickerItems.innerHTML = '<div class="folder-picker-empty">Loading folders…</div>';
+  folderPickerSelect.disabled = true;
   try {
-    const result = await window.eonBuild.import();
-    if (result?.ok) {
-      downloadStatus.textContent = "Imported " + result.imported.length + " build(s): " + result.imported.map((item) => item.name).join(", ") + (result.rejected?.length ? ". Skipped: " + result.rejected.join(", ") : "") + ".";
-      importButton.textContent = "＋ Import More Builds";
-      await refreshBuildLibrary();
-    } else if (result?.cancelled) {
-      downloadStatus.textContent = "Import cancelled. You can click Import again.";
-    } else {
-      downloadStatus.textContent = result?.message || "Import did not complete. Try selecting the extracted build folder again.";
+    if (!pathToOpen) {
+      const roots = await window.eonBuild.pickerRoots();
+      activePickerPath = null;
+      activePickerParent = null;
+      folderPickerPath.textContent = "This PC";
+      folderPickerUp.disabled = true;
+      folderPickerItems.replaceChildren();
+      if (!roots?.length) throw new Error("EON could not find any available drives.");
+      for (const root of roots) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "folder-picker-item";
+        button.innerHTML = "<span>💽</span>";
+        const label = document.createElement("span");
+        label.textContent = root.name;
+        button.appendChild(label);
+        button.addEventListener("click", () => showFolderPicker(root.path));
+        folderPickerItems.appendChild(button);
+      }
+      return;
+    }
+    const result = await window.eonBuild.pickerList(pathToOpen);
+    if (!result?.ok) throw new Error(result?.message || "Could not read this folder.");
+    activePickerPath = result.current;
+    activePickerParent = result.parent;
+    folderPickerPath.textContent = result.current;
+    folderPickerUp.disabled = !result.parent;
+    folderPickerSelect.disabled = false;
+    folderPickerItems.replaceChildren();
+    if (!result.entries.length) {
+      const empty = document.createElement("div");
+      empty.className = "folder-picker-empty";
+      empty.textContent = "No subfolders here. You can still select this folder.";
+      folderPickerItems.appendChild(empty);
+    }
+    for (const entry of result.entries) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "folder-picker-item";
+      button.innerHTML = "<span>📁</span>";
+      const label = document.createElement("span");
+      label.textContent = entry.name;
+      button.appendChild(label);
+      button.addEventListener("click", () => showFolderPicker(entry.path));
+      folderPickerItems.appendChild(button);
     }
   } catch (error) {
-    console.error("EON build import failed:", error);
-    downloadStatus.textContent = "Import failed: " + (error?.message || String(error));
-  } finally {
-    importButton.disabled = false;
-    importButton.textContent = "＋ Import Existing Build Folder";
+    folderPickerItems.innerHTML = "";
+    const message = document.createElement("div");
+    message.className = "folder-picker-empty";
+    message.textContent = error?.message || String(error);
+    folderPickerItems.appendChild(message);
+    folderPickerStatus.textContent = "Folder browsing error.";
+  }
+}
+importButton.addEventListener("click", async () => {
+  if (importButton.disabled) return;
+  await showFolderPicker();
+});
+folderPickerUp.addEventListener("click", () => {
+  if (activePickerParent) showFolderPicker(activePickerParent);
+  else showFolderPicker();
+});
+document.getElementById("folderPickerCancel").addEventListener("click", () => {
+  folderPicker.hidden = true;
+  downloadStatus.textContent = "Import cancelled.";
+});
+folderPicker.addEventListener("click", (event) => {
+  if (event.target === folderPicker) folderPicker.hidden = true;
+});
+folderPickerSelect.addEventListener("click", async () => {
+  if (!activePickerPath) return;
+  folderPickerSelect.disabled = true;
+  folderPickerStatus.textContent = "Checking this folder for FortniteClient-Win64-Shipping.exe…";
+  try {
+    const result = await window.eonBuild.importFolder(activePickerPath);
+    if (!result?.ok) {
+      folderPickerStatus.textContent = result?.message || "This folder does not contain a supported Fortnite build.";
+      folderPickerSelect.disabled = false;
+      return;
+    }
+    folderPicker.hidden = true;
+    importButton.textContent = "＋ Import More Builds";
+    downloadStatus.textContent = "Imported " + result.imported[0].name + ". Fortnite executable found and selected.";
+    await refreshBuildLibrary();
+  } catch (error) {
+    folderPickerStatus.textContent = "Import failed: " + (error?.message || String(error));
+    folderPickerSelect.disabled = false;
   }
 });
 window.eonBuild.getImported().then(async (result) => {
