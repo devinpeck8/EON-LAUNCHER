@@ -309,7 +309,9 @@ async function refreshBuildLibrary() {
     card.innerHTML = '<div class="eon-tile-kicker">' + (selected ? "SELECTED BUILD" : "IMPORTED BUILD") + '</div><h3>' + escapeBuildText(build.name) + '</h3><p>' + escapeBuildText(build.folder) + '</p><span class="eon-setting-note">' + (build.available ? "Executable found" : "Build folder missing") + '</span><div style="display:flex;gap:8px;margin-top:12px"><button class="secondary-action" data-select-build="' + escapeBuildText(build.id) + '" ' + (selected || !build.available ? "disabled" : "") + '>Select</button><button class="secondary-action" data-remove-build="' + escapeBuildText(build.id) + '">Remove</button></div>';
     buildLibraryList.appendChild(card);
   }
-  playButton.disabled = !library.builds.some((b) => b.id === library.selectedId && b.available);
+  const selectedBuild = library.builds.find((b) => b.id === library.selectedId && b.available);
+  playButton.disabled = !selectedBuild;
+  playButton.textContent = selectedBuild ? "▶ Launch " + selectedBuild.name : "▶ Launch EON";
 }
 buildLibraryList.addEventListener("click", async (event) => {
   const select = event.target.closest("[data-select-build]");
@@ -324,18 +326,26 @@ buildLibraryList.addEventListener("click", async (event) => {
   await refreshBuildLibrary();
 });
 importButton.addEventListener("click", async () => {
+  if (importButton.disabled) return;
   importButton.disabled = true;
   downloadStatus.textContent = "Choose the extracted Fortnite build folder…";
-  const result = await window.eonBuild.import();
-  importButton.disabled = false;
-  if (result.ok) {
-    downloadStatus.textContent = "Imported " + result.imported.length + " build(s): " + result.imported.map((b) => b.name).join(", ") + (result.rejected.length ? ". Skipped: " + result.rejected.join(", ") : "") + ".";
-    importButton.textContent = "＋ Import More Builds";
-    await refreshBuildLibrary();
-  } else if (result.cancelled) {
-    downloadStatus.textContent = "Import cancelled.";
-  } else {
-    downloadStatus.textContent = result.message;
+  try {
+    const result = await window.eonBuild.import();
+    if (result?.ok) {
+      downloadStatus.textContent = "Imported " + result.imported.length + " build(s): " + result.imported.map((item) => item.name).join(", ") + (result.rejected?.length ? ". Skipped: " + result.rejected.join(", ") : "") + ".";
+      importButton.textContent = "＋ Import More Builds";
+      await refreshBuildLibrary();
+    } else if (result?.cancelled) {
+      downloadStatus.textContent = "Import cancelled. You can click Import again.";
+    } else {
+      downloadStatus.textContent = result?.message || "Import did not complete. Try selecting the extracted build folder again.";
+    }
+  } catch (error) {
+    console.error("EON build import failed:", error);
+    downloadStatus.textContent = "Import failed: " + (error?.message || String(error));
+  } finally {
+    importButton.disabled = false;
+    importButton.textContent = "＋ Import Existing Build Folder";
   }
 });
 window.eonBuild.getImported().then(async (result) => {
