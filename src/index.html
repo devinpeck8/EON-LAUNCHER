@@ -43,6 +43,11 @@ footer{grid-column:1/-1;color:#6f657b;font-size:10px;letter-spacing:1.3px;margin
 .folder-picker-toolbar{display:flex;gap:9px;padding:12px 18px;align-items:center;border-bottom:1px solid #ffffff15}
 .folder-picker-toolbar button,.folder-picker-actions button{border:1px solid #ffffff25;background:#ffffff0c;color:#eee2ff;border-radius:8px;padding:9px 13px;cursor:pointer}
 #folderPickerPath{font-size:12px;color:#cbb5e8;overflow-wrap:anywhere;flex:1}
+.folder-picker-address{display:flex;gap:9px;padding:12px 18px;align-items:center;border-bottom:1px solid #ffffff15}
+#folderPickerAddress{min-width:0;flex:1;padding:11px 12px;border:1px solid #ffffff2b;border-radius:8px;background:#0d0a14;color:#f5edff;font:12px Segoe UI,Arial,sans-serif;outline:none}
+#folderPickerAddress:focus{border-color:#b78aff;box-shadow:0 0 0 2px #a66bff22}
+#folderPickerGo{border:0;border-radius:8px;padding:11px 16px;background:linear-gradient(100deg,#8747d9,#b16cff);color:white;font-weight:800;cursor:pointer}
+@media(max-width:560px){.folder-picker-address{flex-wrap:wrap}.folder-picker-address input{flex-basis:100%}}
 #folderPickerItems{overflow:auto;flex:1;padding:10px 14px}
 .folder-picker-item{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:12px 13px;border:0;border-radius:8px;background:transparent;color:#eee5ff;cursor:pointer}
 .folder-picker-item:hover{background:#8e54d52b}
@@ -128,6 +133,7 @@ footer,.dash-bottom{color:#796e88}
  <section class="folder-picker-panel">
   <div class="folder-picker-head"><h2 id="folderPickerTitle">Import Fortnite Build</h2><p>Browse your PC and choose the extracted Fortnite build folder. EON will locate the game executable inside it.</p></div>
   <div class="folder-picker-toolbar"><button id="folderPickerUp" type="button">↑ Up</button><div id="folderPickerPath">This PC</div></div>
+  <div class="folder-picker-address"><input id="folderPickerAddress" type="text" autocomplete="off" spellcheck="false" placeholder="Paste folder address here (example: C:\\Users\\devin\\Documents)"><button id="folderPickerGo" type="button">Go</button></div>
   <div id="folderPickerItems"><div class="folder-picker-empty">Loading drives…</div></div>
   <div id="folderPickerStatus" class="folder-picker-status" aria-live="polite"></div>
   <div class="folder-picker-actions"><button id="folderPickerCancel" type="button">Cancel</button><button id="folderPickerSelect" class="folder-picker-primary" type="button" disabled>Use This Folder</button></div>
@@ -374,6 +380,8 @@ const folderPickerPath = document.getElementById("folderPickerPath");
 const folderPickerStatus = document.getElementById("folderPickerStatus");
 const folderPickerUp = document.getElementById("folderPickerUp");
 const folderPickerSelect = document.getElementById("folderPickerSelect");
+const folderPickerAddress = document.getElementById("folderPickerAddress");
+const folderPickerGo = document.getElementById("folderPickerGo");
 let activePickerPath = null;
 let activePickerParent = null;
 async function showFolderPicker(pathToOpen = null) {
@@ -444,6 +452,22 @@ importButton.addEventListener("click", async () => {
 folderPickerUp.addEventListener("click", () => {
   if (activePickerParent) showFolderPicker(activePickerParent);
   else showFolderPicker();
+});
+async function openAddressFolder() {
+  const address = folderPickerAddress.value.trim().replace(/^"(.*)"$/, "$1");
+  if (!address) {
+    folderPickerStatus.textContent = "Paste a folder address into the box first.";
+    folderPickerAddress.focus();
+    return;
+  }
+  await showFolderPicker(address);
+}
+folderPickerGo.addEventListener("click", openAddressFolder);
+folderPickerAddress.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    openAddressFolder();
+  }
 });
 document.getElementById("folderPickerCancel").addEventListener("click", () => {
   folderPicker.hidden = true;
