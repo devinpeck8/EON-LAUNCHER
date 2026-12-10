@@ -107,6 +107,16 @@ footer,.dash-bottom{color:#796e88}
 <section class="eon-page" data-eon-page="settings" hidden><div class="eon-section-intro"><div><div class="eyebrow">PREFERENCES</div><h2>Launcher settings</h2><p>View your current EON configuration and diagnostics.</p></div></div><div class="eon-settings-grid"><article class="eon-setting"><div class="eon-tile-kicker">BACKEND</div><h3>Sirius server</h3><p>192.168.86.119:5555</p><span class="eon-setting-note">Connection status is checked from Home. Server address is read-only in this build.</span></article><article class="eon-setting"><div class="eon-tile-kicker">GAME BUILD</div><h3>Fortnite v12.41</h3><p>Chapter 2 · Season 2 · CL 12905909</p><span class="eon-setting-note">Selected target build for EON.</span></article><article class="eon-setting"><div class="eon-tile-kicker">DIAGNOSTICS</div><h3>Launch log</h3><p>Review Windows process start and exit events.</p><button id="settingsLaunchLog" class="secondary-action">Open launch diagnostic log</button></article></div></section></div></main>
 <script>
 const loginButton = document.getElementById("discordLogin");
+window.addEventListener("error", (event) => {
+  console.error("EON renderer error:", event.error || event.message);
+  const status = document.getElementById("downloadStatus");
+  if (status) status.textContent = "Launcher UI error: " + (event.message || "Unknown renderer error");
+});
+window.addEventListener("unhandledrejection", (event) => {
+  console.error("EON unhandled action error:", event.reason);
+  const status = document.getElementById("downloadStatus");
+  if (status) status.textContent = "Launcher action error: " + (event.reason?.message || String(event.reason || "Unknown error"));
+});
 const earlyLoginMessage = document.getElementById("message");
 const earlyLoginStatus = document.getElementById("statusText");
 let authSessionWatch = null;
@@ -287,9 +297,14 @@ function setSignedOut() {
 }
 
 dashboardLogout.addEventListener("click", async () => {
-  const result = await window.eonAuth.logout();
-  if (result.ok) setSignedOut();
-  else downloadStatus.textContent = "Sign out failed: " + result.message;
+  dashboardLogout.disabled = true;
+  try {
+    const result = await window.eonAuth.logout();
+    if (result?.ok) setSignedOut();
+    else downloadStatus.textContent = "Sign out failed: " + (result?.message || "The sign-out request failed.");
+  } catch (error) {
+    downloadStatus.textContent = "Sign out failed: " + (error?.message || String(error));
+  } finally { dashboardLogout.disabled = false; }
 });
 const buildLibraryList = document.getElementById("buildLibraryList");
 function escapeBuildText(value) {
@@ -355,29 +370,43 @@ window.eonBuild.getImported().then(async (result) => {
   }
   await refreshBuildLibrary();
 }).catch(() => {});
-document.getElementById("settingsLaunchLog").addEventListener("click", () => document.getElementById("launchLog").click());
-document.getElementById("launchLog").addEventListener("click", async () => {
-  const result = await window.eonBuild.openLaunchLog();
-  if (!result.ok) downloadStatus.textContent = "Could not open log: " + (result.message || result.path);
-  else downloadStatus.textContent = "Launch diagnostic log opened: " + result.path;
+document.getElementById("settingsLaunchLog").addEventListener("click", async () => {
+  const button = document.getElementById("settingsLaunchLog");
+  button.disabled = true;
+  try {
+    const result = await window.eonBuild.openLaunchLog();
+    if (!result?.ok) throw new Error(result?.message || result?.path || "Windows could not open the log.");
+    downloadStatus.textContent = "Launch diagnostic log opened: " + result.path;
+  } catch (error) {
+    downloadStatus.textContent = "Could not open launch log: " + (error?.message || String(error));
+  } finally { button.disabled = false; }
 });
 playButton.addEventListener("click", async () => {
   playButton.disabled = true;
   downloadStatus.textContent = "Starting Fortnite v12.41…";
-  const result = await window.eonBuild.play();
-  playButton.disabled = false;
-  if (result.ok) downloadStatus.textContent = result.message || "Windows accepted the Fortnite launch request. Check the game window and launch diagnostic log; anti-cheat and online sign-in are not verified by this message.";
-  else downloadStatus.textContent = "Could not start Fortnite: " + result.message;
+  try {
+    const result = await window.eonBuild.play();
+    if (result?.ok) downloadStatus.textContent = result.message || "Windows accepted the Fortnite launch request. Backend authentication and gameplay are not verified by this message.";
+    else downloadStatus.textContent = "Could not start Fortnite: " + (result?.message || "The launch request failed.");
+  } catch (error) {
+    downloadStatus.textContent = "Launch action failed: " + (error?.message || String(error));
+  } finally {
+    playButton.disabled = false;
+    refreshBuildLibrary().catch((error) => console.warn("Build refresh failed:", error));
+  }
 });
 downloadButton.addEventListener("click", async () => {
   downloadButton.disabled = true;
   downloadStatus.textContent = "Connecting to FortForge…";
   downloadProgress.style.width = "0%";
-  const result = await window.eonBuild.download();
-  downloadButton.disabled = false;
-  if (result.ok) downloadStatus.textContent = "Download complete. Saved to " + result.filePath;
-  else if (result.cancelled) downloadStatus.textContent = "Download cancelled.";
-  else downloadStatus.textContent = "Download failed: " + result.message;
+  try {
+    const result = await window.eonBuild.download();
+    if (result?.ok) downloadStatus.textContent = "Download complete. Saved to " + result.filePath;
+    else if (result?.cancelled) downloadStatus.textContent = "Download cancelled.";
+    else downloadStatus.textContent = "Download failed: " + (result?.message || "The download request failed.");
+  } catch (error) {
+    downloadStatus.textContent = "Download action failed: " + (error?.message || String(error));
+  } finally { downloadButton.disabled = false; }
 });
 window.eonBuild.onProgress((progress) => {
   if (progress.status === "connecting") downloadStatus.textContent = "Connecting to FortForge…";
@@ -390,9 +419,13 @@ window.eonBuild.onProgress((progress) => {
   else if (progress.status === "error") downloadStatus.textContent = "Download failed: " + progress.message;
 });
 logoutButton.addEventListener("click", async () => {
-  const result = await window.eonAuth.logout();
-  if (result.ok) setSignedOut();
-  else showMessage("Sign out failed: " + result.message);
+  logoutButton.disabled = true;
+  try {
+    const result = await window.eonAuth.logout();
+    if (result?.ok) setSignedOut();
+    else showMessage("Sign out failed: " + (result?.message || "The sign-out request failed."));
+  } catch (error) { showMessage("Sign out failed: " + (error?.message || String(error))); }
+  finally { logoutButton.disabled = false; }
 });
 window.eonAuth.onState((state) => {
   if (state.status === "signed_in") stopAuthSessionWatch();
