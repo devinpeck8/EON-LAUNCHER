@@ -449,7 +449,29 @@ async function showFolderPicker(pathToOpen = null) {
 }
 importButton.addEventListener("click", async () => {
   if (importButton.disabled) return;
-  await showFolderPicker();
+  importButton.disabled = true;
+  downloadStatus.textContent = "Choose your extracted Fortnite build folder in the Windows folder window…";
+  try {
+    if (!window.eonBuild || typeof window.eonBuild.chooseAndImport !== "function") {
+      throw new Error("The import bridge is missing. Install the updated EON build.");
+    }
+    const result = await window.eonBuild.chooseAndImport();
+    if (result?.cancelled) {
+      downloadStatus.textContent = "Import cancelled.";
+      return;
+    }
+    if (!result?.ok) {
+      downloadStatus.textContent = "Import failed: " + (result?.message || "The selected folder could not be imported.");
+      return;
+    }
+    importButton.textContent = "＋ Import More Builds";
+    downloadStatus.textContent = "Imported " + result.imported[0].name + ". Fortnite executable found and selected.";
+    await refreshBuildLibrary();
+  } catch (error) {
+    downloadStatus.textContent = "Import failed: " + (error?.message || String(error));
+  } finally {
+    importButton.disabled = false;
+  }
 });
 folderPickerUp.addEventListener("click", () => {
   if (activePickerParent) showFolderPicker(activePickerParent);
