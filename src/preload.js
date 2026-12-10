@@ -2,7 +2,9 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("eonBuild", {
   download: () => ipcRenderer.invoke("build:download"),
-  import: () => ipcRenderer.invoke("build:import"),
+  pickerRoots: () => ipcRenderer.invoke("build:picker-roots"),
+  pickerList: (folderPath) => ipcRenderer.invoke("build:picker-list", folderPath),
+  importFolder: (folderPath) => ipcRenderer.invoke("build:import-folder", folderPath),
   getImported: () => ipcRenderer.invoke("build:get-imported"),
   list: () => ipcRenderer.invoke("build:list"),
   select: (id) => ipcRenderer.invoke("build:select", id),
