@@ -24,7 +24,7 @@ test("does not stop because a folder contains more than 2500 unrelated files", (
   const f = fixture();
   try {
     for (let i = 0; i < 2605; i++) fs.writeFileSync(path.join(f.root, "unrelated-" + i + ".dat"), "");
-    const exe = path.join(f.root, "FortniteGame", "Binaries", "Win64", "FortniteClient-Win64-Shipping.exe");
+    const exe = path.join(f.root, "nested-build", "FortniteGame", "Binaries", "Win64", "FortniteClient-Win64-Shipping.exe");
     fs.mkdirSync(path.dirname(exe), { recursive: true });
     fs.writeFileSync(exe, "test");
     assert.equal(findFortniteExecutable(f.root), exe);
