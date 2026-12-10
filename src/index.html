@@ -302,7 +302,6 @@ downloadButton.addEventListener("click", async () => {
   else if (result.cancelled) downloadStatus.textContent = "Download cancelled.";
   else downloadStatus.textContent = "Download failed: " + result.message;
 });
-});
 window.eonBuild.onProgress((progress) => {
   if (progress.status === "connecting") downloadStatus.textContent = "Connecting to FortForge…";
   else if (progress.status === "downloading") {
