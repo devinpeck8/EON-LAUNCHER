@@ -348,11 +348,14 @@ ipcMain.handle("build:remove", async (_event, id) => {
   return { ok: true };
 });
 ipcMain.handle("build:import", async () => {
+  // Use the standard Windows file picker. Combining openFile and
+  // openDirectory can prevent the native picker from appearing correctly
+  // on Windows; users can navigate straight to the game's Shipping.exe.
   const choice = await dialog.showOpenDialog(mainWindow, {
-    title: "Select Fortnite build folders OR FortniteClient-Win64-Shipping.exe",
-    buttonLabel: "Import selected build",
-    properties: ["openFile", "openDirectory", "multiSelections"],
-    filters: [{ name: "Fortnite Windows client", extensions: ["exe"] }]
+    title: "Select FortniteClient-Win64-Shipping.exe",
+    buttonLabel: "Import selected Fortnite client",
+    properties: ["openFile", "multiSelections"],
+    filters: [{ name: "Fortnite Windows client (FortniteClient-Win64-Shipping.exe)", extensions: ["exe"] }]
   });
   if (choice.canceled || !choice.filePaths.length) return { ok: false, cancelled: true };
   const library = readBuildLibrary();
