@@ -57,6 +57,17 @@ function initializeSupabase() {
       }
     }
   });
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_IN" && session?.user) {
+      sendAuth({ status: "signed_in", user: {
+        id: session.user.id,
+        email: session.user.email || null,
+        metadata: session.user.user_metadata || {}
+      } });
+    } else if (event === "SIGNED_OUT") {
+      sendAuth({ status: "signed_out" });
+    }
+  });
 }
 
 let mainWindow;
