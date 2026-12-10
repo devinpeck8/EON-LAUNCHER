@@ -367,7 +367,7 @@ ipcMain.handle("build:picker-list", async (_event, requestedPath) => {
     return { ok: false, message: error.message || "Windows could not read this folder." };
   }
 });
-ipcMain.handle("build:import-folder", async (_event, selectedPath) => {
+async function importBuildFolder(selectedPath) {
   try {
     const folderPath = path.resolve(String(selectedPath || ""));
     if (!fs.existsSync(folderPath) || !fs.statSync(folderPath).isDirectory()) {
@@ -375,7 +375,7 @@ ipcMain.handle("build:import-folder", async (_event, selectedPath) => {
     }
     const executable = findFortniteExecutable(folderPath);
     if (!executable) {
-      return { ok: false, message: "FortniteClient-Win64-Shipping.exe was not found here. Browse to the folder that contains FortniteGame, or select the folder above it." };
+      return { ok: false, message: "FortniteClient-Win64-Shipping.exe was not found. Select the extracted Fortnite build folder or its parent folder." };
     }
     const folder = normalizeBuildRoot(folderPath, executable);
     const id = path.resolve(executable).toLowerCase();
@@ -390,7 +390,22 @@ ipcMain.handle("build:import-folder", async (_event, selectedPath) => {
     writeLaunchLog("build_imported", { folder, executable });
     return { ok: true, imported: [{ id, name: build.name, folder, executable }] };
   } catch (error) {
+    writeLaunchLog("build_import_failed", { selectedPath: String(selectedPath || ""), error: error.message || String(error) });
     return { ok: false, message: error.message || "EON could not import that folder." };
+  }
+}
+ipcMain.handle("build:import-folder", async (_event, selectedPath) => importBuildFolder(selectedPath));
+ipcMain.handle("build:choose-and-import", async () => {
+  try {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: "Choose your extracted Fortnite build folder",
+      properties: ["openDirectory", "dontAddToRecent"]
+    });
+    if (result.canceled || !result.filePaths?.[0]) return { ok: false, cancelled: true, message: "Import cancelled." };
+    return await importBuildFolder(result.filePaths[0]);
+  } catch (error) {
+    writeLaunchLog("build_folder_dialog_failed", { error: error.message || String(error) });
+    return { ok: false, message: error.message || "Windows could not open the folder picker." };
   }
 });
 
