@@ -100,7 +100,7 @@ footer,.dash-bottom{color:#796e88}
   <button class="profile-refresh" id="profileRefresh" type="button">Refresh profile</button>
 </section>
 <div class="eon-home-tiles"><article class="eon-tile eon-tile-feature"><div class="eon-tile-kicker">YOUR LIBRARY</div><h2>Ready when you are.</h2><p>Manage your installed Fortnite legacy build, import a folder, or download the selected version.</p><button type="button" class="primary-action" data-go-page="library">Open game library →</button></article><article class="eon-tile"><div class="eon-tile-kicker">CURRENT TARGET</div><strong>12.41</strong><span>Chapter 2 · Season 2</span></article><article class="eon-tile"><div class="eon-tile-kicker">ACCOUNT</div><strong>Discord</strong><span>EON player profile</span></article></div></section>
-<section class="eon-page" data-eon-page="library" hidden><div class="eon-section-intro"><div><div class="eyebrow">GAME MANAGEMENT</div><h2>Your game library</h2><p>Import an existing install or download the selected legacy build.</p></div><span class="eon-version-chip">CHAPTER 2 · SEASON 2</span></div><section class="build-card"><div class="build-art"><div class="season">FORTNITE LEGACY · CHAPTER 2</div><h2>Season 2</h2><div>THE AGENCY · MIDAS · THE SHADOW</div></div><div class="build-details"><div class="card-kicker">AVAILABLE BUILD</div><h2>Chapter 2 Season 2 — v12.41</h2><p>Download the authorized FortForge build to your PC. Choose where to save the build file; the launcher will show download progress.</p><div class="build-meta"><span>v12.41</span><span>UE4.24</span><span>PC BUILD</span></div><button id="downloadBuild" class="primary-action">↓ &nbsp; Download Build</button><button id="importBuild" class="secondary-action">＋ &nbsp; Import Existing Build Folder</button><button id="playBuild" class="primary-action" disabled style="margin-top:10px">▶ &nbsp; Launch EON</button>
+<section class="eon-page" data-eon-page="library" hidden><div class="eon-section-intro"><div><div class="eyebrow">GAME MANAGEMENT</div><h2>Your game library</h2><p>Import an existing install or download the selected legacy build.</p></div><span class="eon-version-chip">CHAPTER 2 · SEASON 2</span></div><section class="build-card"><div class="build-art"><div class="season">FORTNITE LEGACY · CHAPTER 2</div><h2>Season 2</h2><div>THE AGENCY · MIDAS · THE SHADOW</div></div><div class="build-details"><div class="card-kicker">AVAILABLE BUILD</div><h2>Chapter 2 Season 2 — v12.41</h2><p>Download the authorized FortForge build to your PC. Choose where to save the build file; the launcher will show download progress.</p><div class="build-meta"><span>v12.41</span><span>UE4.24</span><span>PC BUILD</span></div><button id="downloadBuild" class="primary-action">↓ &nbsp; Download Build</button><button id="importBuild" class="secondary-action">＋ &nbsp; Import Existing Build Folder</button><button id="playBuild" class="primary-action" disabled style="margin-top:10px">▶ &nbsp; Launch EON</button><div id="buildLibraryList" class="build-library-list" aria-live="polite"></div>
 <div class="dash-bottom"><span>EON LAUNCHER</span><span>Build hosted by FortForge</span></div>
 </section>
 <section class="eon-page" data-eon-page="leaderboards" hidden><div class="eon-section-intro"><div><div class="eyebrow">COMMUNITY</div><h2>Leaderboards</h2><p>Track community events and player rankings.</p></div></div><article class="eon-placeholder"><div class="eon-placeholder-icon">♜</div><h2>Leaderboards are not connected yet</h2><p>Sirius currently provides the Fortnite version endpoint, but EON does not yet have a leaderboard API for verified rankings. This screen is ready to connect when the EON community service supports it.</p></article></section>
@@ -291,27 +291,59 @@ dashboardLogout.addEventListener("click", async () => {
   if (result.ok) setSignedOut();
   else downloadStatus.textContent = "Sign out failed: " + result.message;
 });
+const buildLibraryList = document.getElementById("buildLibraryList");
+function escapeBuildText(value) {
+  return String(value || "").replace(/[&<>"']/g, (ch) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
+async function refreshBuildLibrary() {
+  const library = await window.eonBuild.list();
+  buildLibraryList.innerHTML = "";
+  if (!library.builds.length) {
+    buildLibraryList.innerHTML = '<p class="eon-setting-note">No imported builds yet. Import one or more extracted build folders.</p>';
+    return;
+  }
+  for (const build of library.builds) {
+    const card = document.createElement("article");
+    card.className = "eon-setting";
+    const selected = build.id === library.selectedId;
+    card.innerHTML = '<div class="eon-tile-kicker">' + (selected ? "SELECTED BUILD" : "IMPORTED BUILD") + '</div><h3>' + escapeBuildText(build.name) + '</h3><p>' + escapeBuildText(build.folder) + '</p><span class="eon-setting-note">' + (build.available ? "Executable found" : "Build folder missing") + '</span><div style="display:flex;gap:8px;margin-top:12px"><button class="secondary-action" data-select-build="' + escapeBuildText(build.id) + '" ' + (selected || !build.available ? "disabled" : "") + '>Select</button><button class="secondary-action" data-remove-build="' + escapeBuildText(build.id) + '">Remove</button></div>';
+    buildLibraryList.appendChild(card);
+  }
+  playButton.disabled = !library.builds.some((b) => b.id === library.selectedId && b.available);
+}
+buildLibraryList.addEventListener("click", async (event) => {
+  const select = event.target.closest("[data-select-build]");
+  const remove = event.target.closest("[data-remove-build]");
+  if (select) {
+    const result = await window.eonBuild.select(select.dataset.selectBuild);
+    downloadStatus.textContent = result.ok ? "Selected build. Ready to launch." : result.message;
+  } else if (remove) {
+    await window.eonBuild.remove(remove.dataset.removeBuild);
+    downloadStatus.textContent = "Build removed from EON's library. Original game files were not deleted.";
+  }
+  await refreshBuildLibrary();
+});
 importButton.addEventListener("click", async () => {
   importButton.disabled = true;
   downloadStatus.textContent = "Choose the extracted Fortnite build folder…";
   const result = await window.eonBuild.import();
   importButton.disabled = false;
   if (result.ok) {
-    downloadStatus.textContent = "Build imported successfully. Found Fortnite executable at: " + result.executable + ". You can now launch the client with Play.";
-    importButton.textContent = "✓ Build Folder Imported";
-    playButton.disabled = false;
+    downloadStatus.textContent = "Imported " + result.imported.length + " build(s): " + result.imported.map((b) => b.name).join(", ") + (result.rejected.length ? ". Skipped: " + result.rejected.join(", ") : "") + ".";
+    importButton.textContent = "＋ Import More Builds";
+    await refreshBuildLibrary();
   } else if (result.cancelled) {
     downloadStatus.textContent = "Import cancelled.";
   } else {
     downloadStatus.textContent = result.message;
   }
 });
-window.eonBuild.getImported().then((result) => {
+window.eonBuild.getImported().then(async (result) => {
   if (result.imported) {
-    importButton.textContent = "✓ Build Folder Imported";
-    downloadStatus.textContent = "Previously imported build found: " + result.folder + ". Ready to launch.";
-    playButton.disabled = false;
+    importButton.textContent = "＋ Import More Builds";
+    downloadStatus.textContent = "Previously imported build found: " + result.folder + ".";
   }
+  await refreshBuildLibrary();
 }).catch(() => {});
 document.getElementById("settingsLaunchLog").addEventListener("click", () => document.getElementById("launchLog").click());
 document.getElementById("launchLog").addEventListener("click", async () => {
