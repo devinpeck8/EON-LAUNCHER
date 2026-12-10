@@ -133,10 +133,10 @@ footer,.dash-bottom{color:#796e88}
  <section class="folder-picker-panel">
   <div class="folder-picker-head"><h2 id="folderPickerTitle">Import Fortnite Build</h2><p>Browse your PC and choose the extracted Fortnite build folder. EON will locate the game executable inside it.</p></div>
   <div class="folder-picker-toolbar"><button id="folderPickerUp" type="button">↑ Up</button><div id="folderPickerPath">This PC</div></div>
-  <div class="folder-picker-address"><input id="folderPickerAddress" type="text" autocomplete="off" spellcheck="false" placeholder="Paste folder address here (example: C:\\Users\\devin\\Documents)"><button id="folderPickerGo" type="button">Go</button></div>
+  <div class="folder-picker-address"><input id="folderPickerAddress" type="text" autocomplete="off" spellcheck="false" placeholder="Paste folder address here (example: C:\\Users\\devin\\Documents)"><button id="folderPickerGo" type="button">Open Folder</button></div>
   <div id="folderPickerItems"><div class="folder-picker-empty">Loading drives…</div></div>
   <div id="folderPickerStatus" class="folder-picker-status" aria-live="polite"></div>
-  <div class="folder-picker-actions"><button id="folderPickerCancel" type="button">Cancel</button><button id="folderPickerSelect" class="folder-picker-primary" type="button" disabled>Use This Folder</button></div>
+  <div class="folder-picker-actions"><button id="folderPickerCancel" type="button">Cancel</button><button id="folderPickerSelect" class="folder-picker-primary" type="button" disabled>Import This Build</button></div>
  </section>
 </div>
 <script>
@@ -481,7 +481,7 @@ folderPicker.addEventListener("click", (event) => {
 folderPickerSelect.addEventListener("click", async () => {
   if (!activePickerPath) return;
   folderPickerSelect.disabled = true;
-  folderPickerStatus.textContent = "Checking this folder for FortniteClient-Win64-Shipping.exe…";
+  folderPickerStatus.textContent = "Importing build: searching for FortniteClient-Win64-Shipping.exe and saving it to your EON library…";
   try {
     const result = await window.eonBuild.importFolder(activePickerPath);
     if (!result?.ok) {
@@ -492,7 +492,7 @@ folderPickerSelect.addEventListener("click", async () => {
     folderPicker.hidden = true;
     importButton.textContent = "＋ Import More Builds";
     downloadStatus.textContent = "Imported " + result.imported[0].name + ". Fortnite executable found and selected.";
-    folderPickerStatus.textContent = "Import complete.";
+    folderPickerStatus.textContent = "Import complete. This build is saved and selected in your EON library.";
     await refreshBuildLibrary();
     playButton.disabled = false;
   } catch (error) {
