@@ -47,9 +47,9 @@ jobs:
           $script = Get-Content build/installer.nsh -Raw
           foreach ($required in @(
             'customInstall',
-            'Software\\Classes\\eonlauncher',
+            'Software\Classes\eonlauncher',
             'URL Protocol',
-            'shell\\open\\command',
+            'shell\open\command',
             '"%1"',
             'customUnInstall',
             'DeleteRegKey'
