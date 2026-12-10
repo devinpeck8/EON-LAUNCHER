@@ -139,6 +139,7 @@ function sendAuth(payload) {
   pendingAuthState = payload;
   if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoading()) {
     mainWindow.webContents.send("auth:state", payload);
+    pendingAuthState = null;
   }
 }
 
@@ -149,58 +150,89 @@ function sendBuildProgress(payload) {
 async function handleOAuthDeepLink(rawUrl) {
   if (!supabase) {
     pendingOAuthUrl = rawUrl;
-    return;
-  }
-  let callback;
-  try {
-    callback = new URL(rawUrl);
-  } catch {
-    writeAuthLog("callback_invalid_url");
-    return;
-  }
-  if (callback.protocol !== "eonlauncher:" || callback.hostname !== "auth" || callback.pathname.replace(/\/$/, "") !== "/callback") {
-    writeAuthLog("callback_invalid_route");
+    writeAuthLog("callback_queued_until_auth_ready");
     return;
   }
 
-  const errorDescription = callback.searchParams.get("error_description") || callback.searchParams.get("error");
+  let callback;
+  try {
+    // Windows may pass a quoted command-line argument; trim quotes without
+    // changing the callback query or exposing its one-time credentials.
+    const candidate = String(rawUrl || "").trim().replace(/^["']|["']$/g, "");
+    callback = new URL(candidate);
+  } catch {
+    writeAuthLog("callback_invalid_url");
+    sendAuth({ status: "error", message: "EON received an invalid Discord return link. Please try signing in again." });
+    return;
+  }
+
+  if (callback.protocol !== "eonlauncher:" || callback.hostname !== "auth" ||
+      callback.pathname.replace(/\/$/, "") !== "/callback") {
+    writeAuthLog("callback_invalid_route", { protocol: callback.protocol, host: callback.hostname, path: callback.pathname });
+    return;
+  }
+
+  const query = callback.searchParams;
+  const fragment = new URLSearchParams(callback.hash.replace(/^#/, ""));
+  const errorDescription = query.get("error_description") || query.get("error") ||
+    fragment.get("error_description") || fragment.get("error");
   if (errorDescription) {
     writeAuthLog("oauth_provider_error", { message: errorDescription });
     sendAuth({ status: "error", message: errorDescription });
     return;
   }
-  const code = callback.searchParams.get("code");
-  if (!code) {
-    writeAuthLog("callback_missing_code", { queryKeys: [...callback.searchParams.keys()] });
-    sendAuth({ status: "error", message: "The Discord return link did not include an authorization code. Check the Supabase redirect URL allow-list." });
-    return;
-  }
 
-  writeAuthLog("callback_received", { scheme: "eonlauncher" });
+  const code = query.get("code") || fragment.get("code");
+  const accessToken = query.get("access_token") || fragment.get("access_token");
+  const refreshToken = query.get("refresh_token") || fragment.get("refresh_token");
+  writeAuthLog("callback_received", {
+    scheme: callback.protocol,
+    hasCode: Boolean(code),
+    hasAccessToken: Boolean(accessToken),
+    hasRefreshToken: Boolean(refreshToken)
+  });
+
   try {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) throw error;
+    let authResult;
+    if (code) {
+      authResult = await supabase.auth.exchangeCodeForSession(code);
+    } else if (accessToken && refreshToken) {
+      // Compatibility with a provider callback using Supabase's implicit
+      // token response. Tokens are consumed in memory and never written to logs.
+      authResult = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+    } else {
+      writeAuthLog("callback_missing_credentials", { queryKeys: [...query.keys()], fragmentKeys: [...fragment.keys()] });
+      throw new Error("Discord returned to EON, but the callback contained no authorization code or session tokens. Check the Supabase OAuth flow and redirect settings.");
+    }
+    if (authResult?.error) throw authResult.error;
+
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
     if (sessionError) throw sessionError;
-    const session = sessionData.session;
+    const session = sessionData.session || authResult?.data?.session;
     if (!session?.access_token || !session.user?.id) {
-      throw new Error("Discord returned to EON, but Supabase did not create a valid session.");
+      throw new Error("Discord authorized the request, but Supabase did not create a signed-in session.");
     }
+
     await persistAuthStorage();
     const user = {
       id: session.user.id,
       email: session.user.email || null,
       metadata: session.user.user_metadata || {}
     };
-    writeAuthLog("session_established", { userId: user.id, provider: session.user.app_metadata?.provider || "unknown" });
+    writeAuthLog("session_established", {
+      userId: user.id,
+      provider: session.user.app_metadata?.provider || "unknown"
+    });
     sendAuth({ status: "signed_in", user });
     if (mainWindow && !mainWindow.isDestroyed()) {
       if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
       mainWindow.focus();
     }
   } catch (error) {
-    writeAuthLog("code_exchange_failed", { message: error.message || "Unknown Supabase exchange error" });
-    sendAuth({ status: "error", message: error.message || "Supabase could not complete Discord sign-in." });
+    const message = error?.message || "Unknown Supabase session exchange error";
+    writeAuthLog("session_exchange_failed", { message });
+    sendAuth({ status: "error", message: "Discord returned to EON, but sign-in could not be completed: " + message });
   }
 }
 
@@ -218,13 +250,19 @@ async function createWindow() {
     if (url.startsWith("https://") || url.startsWith("http://")) shell.openExternal(url);
     return { action: "deny" };
   });
-  mainWindow.webContents.once("did-finish-load", async () => {
+  mainWindow.webContents.on("did-finish-load", async () => {
     const { data, error } = await supabase.auth.getSession();
     if (error) writeAuthLog("startup_session_check_failed", { message: error.message });
     if (data?.session?.user) {
-      sendAuth({ status: "signed_in", user: { id: data.session.user.id, email: data.session.user.email || null, metadata: data.session.user.user_metadata || {} } });
-    } else if (pendingAuthState?.status === "error") {
-      sendAuth(pendingAuthState);
+      sendAuth({ status: "signed_in", user: {
+        id: data.session.user.id,
+        email: data.session.user.email || null,
+        metadata: data.session.user.user_metadata || {}
+      } });
+    } else if (pendingAuthState) {
+      const queuedState = pendingAuthState;
+      mainWindow.webContents.send("auth:state", queuedState);
+      pendingAuthState = null;
     } else {
       sendAuth({ status: "signed_out" });
     }
@@ -494,8 +532,11 @@ if (!hasSingleInstanceLock) {
   app.quit();
 } else {
   app.on("second-instance", (_event, commandLine) => {
-    const deepLink = commandLine.find((arg) => arg.startsWith("eonlauncher://"));
-    if (deepLink) handleOAuthDeepLink(deepLink);
+    const deepLinkArg = commandLine.find((arg) => String(arg).includes("eonlauncher://"));
+    if (deepLinkArg) {
+      const deepLink = String(deepLinkArg).slice(String(deepLinkArg).indexOf("eonlauncher://")).replace(/["']$/, "");
+      void handleOAuthDeepLink(deepLink);
+    }
     if (mainWindow && !mainWindow.isDestroyed()) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
@@ -511,8 +552,11 @@ app.whenReady().then(async () => {
   await loadAuthStorage();
   initializeSupabase();
   await createWindow();
-  const startupDeepLink = process.argv.find((arg) => arg.startsWith("eonlauncher://"));
-  if (startupDeepLink) await handleOAuthDeepLink(startupDeepLink);
+  const startupArg = process.argv.find((arg) => String(arg).includes("eonlauncher://"));
+  if (startupArg) {
+    const startupDeepLink = String(startupArg).slice(String(startupArg).indexOf("eonlauncher://")).replace(/["']$/, "");
+    await handleOAuthDeepLink(startupDeepLink);
+  }
   if (pendingOAuthUrl) {
     const queuedUrl = pendingOAuthUrl;
     pendingOAuthUrl = null;
