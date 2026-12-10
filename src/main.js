@@ -407,6 +407,7 @@ ipcMain.handle("build:play", async () => {
   if (!saved || !saved.executable) {
     return { ok: false, message: "Import the extracted Fortnite v12.41 build folder first." };
   }
+
   const executable = path.resolve(saved.executable);
   if (path.basename(executable).toLowerCase() !== "fortniteclient-win64-shipping.exe" ||
       !fs.existsSync(executable) || !fs.statSync(executable).isFile()) {
@@ -414,40 +415,67 @@ ipcMain.handle("build:play", async () => {
     return { ok: false, message: "The saved FortniteClient-Win64-Shipping.exe is missing or invalid. Import the build folder again." };
   }
 
-  // Diagnostic test: start FortniteClient-Win64-Shipping.exe directly. This does not bypass or disable anti-cheat or Epic authentication.
-  const gameArgs = [];
-  writeLaunchLog("launch_requested", { executable, workingDirectory: path.dirname(executable), arguments: gameArgs });
+  const workingDirectory = path.dirname(executable);
+  writeLaunchLog("launch_requested", {
+    executable,
+    workingDirectory,
+    launchMethod: "windows-shell",
+    arguments: []
+  });
 
+  // Ask Windows to open the executable through its normal shell launch path.
+  // This does not bypass Epic authentication, anti-cheat, or game protections.
   try {
-    await new Promise((resolve, reject) => {
-      const child = spawn(executable, gameArgs, {
-        cwd: path.dirname(executable),
-        detached: true,
-        stdio: "ignore",
-        windowsHide: false
-      });
+    const shellError = await shell.openPath(executable);
+    if (!shellError) {
+      writeLaunchLog("shell_launch_accepted", { executable, workingDirectory });
+      return {
+        ok: true,
+        launchMethod: "windows-shell",
+        diagnosticLog: launchLogFile,
+        message: "Windows accepted the Fortnite launch request. If the game does not appear, open the Launch Log in EON Settings; the game may be exiting during startup or requiring its normal supported sign-in flow."
+      };
+    }
+    writeLaunchLog("shell_launch_failed", { executable, error: shellError });
+  } catch (error) {
+    writeLaunchLog("shell_launch_error", { executable, error: error.message || String(error) });
+  }
+
+  // Fallback to a direct process launch if the Windows shell could not open it.
+  try {
+    const child = spawn(executable, [], {
+      cwd: workingDirectory,
+      detached: true,
+      stdio: "ignore",
+      windowsHide: false
+    });
+    const spawnResult = await new Promise((resolve, reject) => {
       child.once("error", (error) => {
         writeLaunchLog("spawn_error", { executable, error: error.message, code: error.code || null });
         reject(error);
       });
       child.once("spawn", () => {
         writeLaunchLog("process_started", { executable, pid: child.pid || null });
-        resolve();
+        resolve({ pid: child.pid || null });
       });
       child.once("exit", (code, signal) => {
         writeLaunchLog("process_exited", { executable, pid: child.pid || null, exitCode: code, signal });
       });
-      child.unref();
     });
+    child.unref();
     return {
       ok: true,
-      localTestMode: true,
-      authProvider: "discord",
+      launchMethod: "direct-process-fallback",
+      pid: spawnResult.pid,
       diagnosticLog: launchLogFile,
-      message: "Windows started FortniteClient-Win64-Shipping.exe. This confirms the process started, not that the game reached its menu or authenticated with Sirius."
+      message: "Windows started the Fortnite process using the fallback launch method. This does not confirm the game reached its menu or authenticated with Sirius."
     };
   } catch (error) {
-    return { ok: false, diagnosticLog: launchLogFile, message: error.message || "Windows could not start the Fortnite client." };
+    return {
+      ok: false,
+      diagnosticLog: launchLogFile,
+      message: "Windows could not open Fortnite: " + (error.message || String(error))
+    };
   }
 });
 
