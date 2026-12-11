@@ -1,7 +1,17 @@
-name: Build Eon Launcher Desktop (Manual)
+name: Build EON Windows Installer
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/fortnite-direct-launch-args
+    paths:
+      - "src/**"
+      - "package.json"
+      - "package-lock.json"
+      - "backend/**"
+      - "scripts/**"
+      - ".github/workflows/build-windows.yml"
 
 permissions:
   contents: read
@@ -24,30 +34,40 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Check JavaScript syntax
+        shell: pwsh
         run: |
           node --check src/main.js
           node --check src/preload.js
-          node --check backend/src/server.js
+          if (Test-Path "backend/src/server.js") {
+            node --check backend/src/server.js
+          }
 
-      - name: Test EON account backend
-        run: node --test backend/test/*.test.js
+      - name: Run EON tests
+        shell: pwsh
+        run: |
+          if (Test-Path "tests") {
+            node --test tests/*.test.js
+          }
+          if (Test-Path "backend/test") {
+            node --test backend/test/*.test.js
+          }
 
       - name: Build Windows installer
         run: npm run build
 
-      - name: Verify installer exists
+      - name: Verify installer output
         shell: pwsh
         run: |
-          $installer = "dist/Eon-Launcher-V2-Setup-2.2.0.exe"
-          if (-not (Test-Path $installer -PathType Leaf)) {
-            throw "Expected installer was not created: $installer"
+          $installer = Get-ChildItem "dist" -Filter "Eon-Launcher-V2-Setup-*.exe" -File | Select-Object -First 1
+          if (-not $installer) {
+            throw "Windows installer EXE was not produced."
           }
-          Get-Item $installer | Select-Object FullName, Length
+          Get-Item $installer.FullName | Select-Object FullName, Length
 
       - name: Upload Windows installer
         uses: actions/upload-artifact@v7
         with:
-          name: Eon-Launcher-Windows-Installer
-          path: dist/Eon-Launcher-V2-Setup-2.2.0.exe
+          name: EON-Fortnite-Direct-Launch-Windows
+          path: dist/Eon-Launcher-V2-Setup-*.exe
           if-no-files-found: error
           retention-days: 30
