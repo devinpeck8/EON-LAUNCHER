@@ -272,12 +272,12 @@ backendRefresh.addEventListener("click", refreshBackendStatus);
 async function refreshProfile() {
   profileRefresh.disabled = true;
   profileName.textContent = "Loading player profile…";
-  profileDetail.textContent = "Connecting to the EON account service at 192.168.86.119:3210.";
+  profileDetail.textContent = "Loading your Discord-linked EON profile from Supabase.";
   try {
     const result = await window.eonProfile.get();
     if (!result.ok) {
       profileName.textContent = "Player profile unavailable";
-      profileDetail.textContent = result.message || "Start the EON account service on your Dell and refresh.";
+      profileDetail.textContent = result.message || "Check your Supabase profile table setup, then refresh.";
       profileLocker.textContent = "Locker: unavailable";
       cosmeticCount.textContent = "—";
       return;
@@ -287,12 +287,12 @@ async function refreshProfile() {
     const locker = profile.locker || {};
     const equipped = Object.values(locker).filter(Boolean).length;
     profileName.textContent = profile.displayName || "EON Player";
-    profileDetail.textContent = "Discord-linked account · " + String(profile.accountId || "").slice(0, 8) + "… · profile saved on your EON server.";
+    profileDetail.textContent = "Discord-linked account · " + String(profile.accountId || "").slice(0, 8) + "… · profile saved to your Discord-linked EON account.";
     profileLocker.textContent = "Locker: " + equipped + " equipped slots · " + cosmetics.length + " cosmetics owned.";
     cosmeticCount.textContent = String(cosmetics.length);
   } catch (error) {
     profileName.textContent = "Player profile unavailable";
-    profileDetail.textContent = error.message || "Could not reach the EON account service.";
+    profileDetail.textContent = error.message || "Could not load your Supabase-linked EON profile.";
     profileLocker.textContent = "Locker: unavailable";
     cosmeticCount.textContent = "—";
   } finally {
