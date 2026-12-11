@@ -14,7 +14,7 @@ const GAME_BUILD = "12905909";
 const GAME_BUILD_LABEL = "Fortnite Chapter 2 Season 2 v12.41";
 const BUILD_DOWNLOAD_URL = "https://dl.fortforge.co.uk/t/6e3109652dcea73e05ca454af47f7e2023e4d5c3d8410845";
 const BACKEND_URL = "http://192.168.86.119:5555";
-const EON_PROFILE_API_URL = process.env.EON_PROFILE_API_URL || "http://192.168.86.119:3210";
+// EON account profiles are stored in Supabase under the signed-in Discord-linked user. Sirius remains the Fortnite backend on port 5555.
 
 const authStorage = new Map();
 const authStorageFile = path.join(app.getPath("userData"), "supabase-auth.enc");
@@ -596,35 +596,71 @@ ipcMain.handle("auth:get-session", async () => {
 });
 
 ipcMain.handle("profile:get", async () => {
-  const { data, error } = await supabase.auth.getSession();
-  if (error || !data.session?.access_token) return { ok: false, message: "Sign in with Discord first." };
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  const session = sessionData?.session;
+  if (sessionError || !session?.user?.id) return { ok: false, message: "Sign in with Discord first." };
+
   try {
-    const response = await fetch(EON_PROFILE_API_URL + "/v1/profile", {
-      headers: { authorization: "Bearer " + data.session.access_token },
-      signal: AbortSignal.timeout(8000),
-      cache: "no-store"
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.error || "EON profile service returned HTTP " + response.status);
-    return { ok: true, profile: payload.profile, serviceUrl: EON_PROFILE_API_URL };
+    const user = session.user;
+    const displayName = user.user_metadata?.global_name || user.user_metadata?.name || user.user_metadata?.full_name || user.email?.split("@")[0] || "EON Player";
+    let { data: row, error } = await supabase
+      .from("eon_profiles")
+      .select("user_id, display_name, owned_cosmetics, locker")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (error) throw error;
+
+    if (!row) {
+      const created = await supabase
+        .from("eon_profiles")
+        .upsert({ user_id: user.id, display_name: displayName, owned_cosmetics: [], locker: {} }, { onConflict: "user_id" })
+        .select("user_id, display_name, owned_cosmetics, locker")
+        .single();
+      if (created.error) throw created.error;
+      row = created.data;
+    }
+
+    return {
+      ok: true,
+      profile: {
+        accountId: row.user_id,
+        displayName: row.display_name || displayName,
+        ownedCosmetics: Array.isArray(row.owned_cosmetics) ? row.owned_cosmetics : [],
+        locker: row.locker && typeof row.locker === "object" ? row.locker : {}
+      },
+      service: "Supabase"
+    };
   } catch (error) {
     return { ok: false, message: error.message || "Could not load your EON player profile." };
   }
 });
 
 ipcMain.handle("profile:save-locker", async (_event, locker) => {
-  const { data, error } = await supabase.auth.getSession();
-  if (error || !data.session?.access_token) return { ok: false, message: "Sign in with Discord first." };
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  const session = sessionData?.session;
+  if (sessionError || !session?.user?.id) return { ok: false, message: "Sign in with Discord first." };
+  if (!locker || typeof locker !== "object" || Array.isArray(locker)) {
+    return { ok: false, message: "Locker data must be an object." };
+  }
+
   try {
-    const response = await fetch(EON_PROFILE_API_URL + "/v1/profile/locker", {
-      method: "PATCH",
-      headers: { authorization: "Bearer " + data.session.access_token, "content-type": "application/json" },
-      body: JSON.stringify({ locker }),
-      signal: AbortSignal.timeout(8000)
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.error || "EON profile service returned HTTP " + response.status);
-    return { ok: true, profile: payload.profile };
+    const user = session.user;
+    const displayName = user.user_metadata?.global_name || user.user_metadata?.name || user.user_metadata?.full_name || user.email?.split("@")[0] || "EON Player";
+    const { data, error } = await supabase
+      .from("eon_profiles")
+      .upsert({ user_id: user.id, display_name: displayName, locker }, { onConflict: "user_id" })
+      .select("user_id, display_name, owned_cosmetics, locker")
+      .single();
+    if (error) throw error;
+    return {
+      ok: true,
+      profile: {
+        accountId: data.user_id,
+        displayName: data.display_name || displayName,
+        ownedCosmetics: Array.isArray(data.owned_cosmetics) ? data.owned_cosmetics : [],
+        locker: data.locker && typeof data.locker === "object" ? data.locker : {}
+      }
+    };
   } catch (error) {
     return { ok: false, message: error.message || "Could not save your locker." };
   }
