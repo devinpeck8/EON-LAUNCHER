@@ -425,41 +425,78 @@ ipcMain.handle("build:play", async () => {
     return { ok: false, message: "The selected Fortnite executable is missing or invalid. Import that build folder again." };
   }
 
+  // Standard Epic game identity/locale arguments. These do not create or bypass
+  // an Epic account session; online play still depends on the game's supported
+  // authentication and backend services.
+  const launchArguments = [
+    "-epicapp=Fortnite",
+    "-epicenv=Prod",
+    "-epiclocale=en-us",
+    "-epicportal"
+  ];
   const workingDirectory = path.dirname(executable);
-  writeLaunchLog("launch_requested", { executable, workingDirectory, launchMethod: "direct-process", arguments: [] });
+  writeLaunchLog("launch_requested", {
+    executable,
+    workingDirectory,
+    launchMethod: "direct-game-executable",
+    arguments: launchArguments
+  });
 
-  // Start the selected executable with its own directory as the working directory.
-  // No authentication, anti-cheat, or game-protection bypass is performed.
   try {
-    const child = spawn(executable, [], {
+    // Launch the imported Fortnite Shipping executable itself, not the Epic
+    // Games Launcher executable. Do not start EpicGamesLauncher.exe from EON.
+    const child = spawn(executable, launchArguments, {
       cwd: workingDirectory,
       detached: true,
       stdio: "ignore",
       windowsHide: false
     });
+
     const started = await new Promise((resolve, reject) => {
       let settled = false;
       child.once("error", (error) => {
-        writeLaunchLog("spawn_error", { executable, error: error.message, code: error.code || null });
+        writeLaunchLog("spawn_error", {
+          executable,
+          arguments: launchArguments,
+          error: error.message,
+          code: error.code || null
+        });
         if (!settled) { settled = true; reject(error); }
       });
       child.once("spawn", () => {
-        writeLaunchLog("process_started", { executable, pid: child.pid || null, workingDirectory });
+        writeLaunchLog("process_started", {
+          executable,
+          pid: child.pid || null,
+          workingDirectory,
+          arguments: launchArguments
+        });
         if (!settled) { settled = true; resolve({ pid: child.pid || null }); }
       });
       child.once("exit", (code, signal) => {
-        writeLaunchLog("process_exited", { executable, pid: child.pid || null, exitCode: code, signal });
+        writeLaunchLog("process_exited", {
+          executable,
+          pid: child.pid || null,
+          exitCode: code,
+          signal
+        });
       });
       child.once("close", (code, signal) => {
-        writeLaunchLog("process_closed", { executable, pid: child.pid || null, exitCode: code, signal });
+        writeLaunchLog("process_closed", {
+          executable,
+          pid: child.pid || null,
+          exitCode: code,
+          signal
+        });
       });
     });
+
     child.unref();
     return {
       ok: true,
       pid: started.pid,
+      arguments: launchArguments,
       diagnosticLog: launchLogFile,
-      message: "Fortnite process started. If it closes or shows an error, open EON Settings → Launch Log; process startup does not confirm Sirius authentication or successful gameplay."
+      message: "EON started the selected Fortnite executable directly with the configured arguments. This confirms process creation only; it does not confirm that Fortnite authenticated or reached the lobby. If Epic Games Launcher still appears, the game or its installed components may be invoking it, which launch arguments alone cannot safely override."
     };
   } catch (error) {
     return {
