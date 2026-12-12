@@ -16,7 +16,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Configure x64 DLL
         run: cmake -S native/eon-bridge -B native/eon-bridge/build -A x64
