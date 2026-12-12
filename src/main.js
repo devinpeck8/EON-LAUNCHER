@@ -13,7 +13,7 @@ const GAME_VERSION = "12.41";
 const GAME_BUILD = "12905909";
 const GAME_BUILD_LABEL = "Fortnite Chapter 2 Season 2 v12.41";
 const BUILD_DOWNLOAD_URL = "https://dl.fortforge.co.uk/t/6e3109652dcea73e05ca454af47f7e2023e4d5c3d8410845";
-const BACKEND_URL = "http://192.168.86.119:5555";
+const BACKEND_URL = "http://100.113.33.68:5555";
 // EON account profiles are stored in Supabase under the signed-in Discord-linked user. Sirius remains the Fortnite backend on port 5555.
 
 const authStorage = new Map();
