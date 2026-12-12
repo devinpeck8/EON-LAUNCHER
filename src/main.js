@@ -410,6 +410,75 @@ ipcMain.handle("build:choose-and-import", async () => {
   }
 });
 
+function applySiriusGameConfig(buildRoot) {
+  const gameDirectory = path.join(buildRoot, "FortniteGame");
+  if (!fs.existsSync(gameDirectory) || !fs.statSync(gameDirectory).isDirectory()) {
+    throw new Error("The selected folder does not contain FortniteGame.");
+  }
+
+  const configDirectory = path.join(
+    gameDirectory, "Saved", "Config", "WindowsClient"
+  );
+  const configFile = path.join(configDirectory, "Engine.ini");
+  const backupFile = configFile + ".eon-original";
+  fs.mkdirSync(configDirectory, { recursive: true });
+
+  const originalExists = fs.existsSync(configFile);
+  let current = originalExists ? fs.readFileSync(configFile, "utf8") : "";
+
+  // Preserve the user's original file once; subsequent EON launches only
+  // replace the managed block and keep all unrelated settings intact.
+  if (originalExists && !fs.existsSync(backupFile)) {
+    fs.copyFileSync(configFile, backupFile);
+  }
+
+  const beginMarker = "; BEGIN EON SIRIUS CONNECTION";
+  const endMarker = "; END EON SIRIUS CONNECTION";
+  const escapedBegin = beginMarker.replace(/[.*+?^${}()|[\]\\]/g, "\\async function requestSiriusExchangeCode() {");
+  const escapedEnd = endMarker.replace(/[.*+?^${}()|[\]\\]/g, "\\async function requestSiriusExchangeCode() {");
+  const managedBlock = new RegExp(
+    "(?:^|\\r?\\n)" + escapedBegin + "[\\s\\S]*?" + escapedEnd + "(?:\\r?\\n|$)",
+    "g"
+  );
+  current = current.replace(managedBlock, "").trimEnd();
+
+  const override = [
+    beginMarker,
+    "; EON routes Fortnite MCP traffic to the Sirius backend over Tailscale.",
+    "[OnlineSubsystemMcp.BaseServiceMcp]",
+    "Protocol=http",
+    "Domain=100.113.33.68:5555",
+    "",
+    "[OnlineSubsystemMcp.GameServiceMcp Fortnite]",
+    "Protocol=http",
+    "Domain=100.113.33.68:5555",
+    "",
+    "[OnlineSubsystemMcp.AccountServiceMcp Prod]",
+    "Protocol=http",
+    "Domain=100.113.33.68:5555",
+    "",
+    "[OnlineSubsystemMcp.Xmpp]",
+    "bUseSSL=false",
+    'ServerAddr="ws://100.113.33.68:5433"',
+    "ServerPort=5433",
+    "",
+    "[OnlineSubsystemMcp.Xmpp Prod]",
+    "bUseSSL=false",
+    'ServerAddr="ws://100.113.33.68:5433"',
+    "ServerPort=5433",
+    endMarker
+  ].join("\r\n");
+
+  const next = (current ? current + "\r\n\r\n" : "") + override + "\r\n";
+  fs.writeFileSync(configFile, next, "utf8");
+
+  return {
+    configFile,
+    backupFile: originalExists ? backupFile : null,
+    originalExisted: originalExists
+  };
+}
+
 async function requestSiriusExchangeCode() {
   if (!supabase) {
     throw new Error("Discord authentication is not ready. Restart EON and sign in again.");
@@ -465,6 +534,27 @@ ipcMain.handle("build:play", async () => {
   if (!valid) {
     writeLaunchLog("validation_failed", { executable, reason: "Missing or invalid FortniteClient-Win64-Shipping.exe" });
     return { ok: false, message: "The selected Fortnite executable is missing or invalid. Import that build folder again." };
+  }
+
+  // Prepare the game-side service endpoints before Fortnite initializes
+  // OnlineSubsystemMcp. The original Engine.ini is backed up once.
+  let gameConfig;
+  try {
+    const buildRoot = saved.folder || path.resolve(path.dirname(executable), "..", "..", "..");
+    gameConfig = applySiriusGameConfig(buildRoot);
+    writeLaunchLog("sirius_game_config_applied", {
+      configFile: gameConfig.configFile,
+      backupFile: gameConfig.backupFile,
+      originalExisted: gameConfig.originalExisted,
+      backend: BACKEND_URL
+    });
+  } catch (error) {
+    const reason = error?.message || "Could not configure Fortnite for Sirius.";
+    writeLaunchLog("sirius_game_config_failed", { reason });
+    return {
+      ok: false,
+      message: "EON could not configure Fortnite to use Sirius: " + reason
+    };
   }
 
   // Request a short-lived, one-time code from Sirius using the encrypted
