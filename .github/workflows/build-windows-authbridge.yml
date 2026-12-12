@@ -1,0 +1,133 @@
+name: EON Windows Installer with Auth Bridge
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "native/eon-bridge/**"
+      - "src/**"
+      - "assets/**"
+      - "build/**"
+      - "scripts/**"
+      - ".github/workflows/build-windows-authbridge.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-installer:
+    name: Build Windows installer with EONAuthBridge.dll
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Build x64 native authentication bridge
+        shell: pwsh
+        run: |
+          cmake -S native/eon-bridge -B native/eon-bridge/build -A x64
+          if ($LASTEXITCODE -ne 0) { throw "CMake configuration failed." }
+
+          cmake --build native/eon-bridge/build --config Release
+          if ($LASTEXITCODE -ne 0) { throw "Native bridge compilation failed." }
+
+          $builtDll = "native/eon-bridge/build/out/Release/EONAuthBridge.dll"
+          if (!(Test-Path $builtDll)) {
+            throw "Expected native DLL was not produced: $builtDll"
+          }
+
+          # Check the PE machine type is AMD64 (0x8664).
+          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $builtDll))
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+          $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+          if ($machine -ne 0x8664) {
+            throw ("EONAuthBridge.dll is not x64. PE machine: 0x{0:X4}" -f $machine)
+          }
+
+          # package.json already maps this file to resources/EONAuthBridge.dll.
+          $resourceDir = "native/eon-bridge/bin"
+          New-Item -ItemType Directory -Force -Path $resourceDir | Out-Null
+          Copy-Item $builtDll "$resourceDir/EONAuthBridge.dll" -Force
+
+          $copiedDll = "$resourceDir/EONAuthBridge.dll"
+          if (!(Test-Path $copiedDll)) {
+            throw "DLL was not copied to the electron-builder extraResources source."
+          }
+          Get-Item $copiedDll | Format-List FullName, Length
+
+      - name: Verify electron-builder resource configuration
+        shell: pwsh
+        run: |
+          $package = Get-Content package.json -Raw | ConvertFrom-Json
+          $resource = $package.build.extraResources | Where-Object {
+            $_.from -eq "native/eon-bridge/bin/EONAuthBridge.dll" -and
+            $_.to -eq "EONAuthBridge.dll"
+          }
+          if (-not $resource) {
+            throw "package.json must copy native/eon-bridge/bin/EONAuthBridge.dll to resources/EONAuthBridge.dll."
+          }
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Check JavaScript syntax and tests
+        shell: pwsh
+        run: |
+          node --check src/main.js
+          node --check src/preload.js
+          if (Test-Path "tests") {
+            node --test tests/*.test.js
+            if ($LASTEXITCODE -ne 0) { throw "Launcher tests failed." }
+          }
+
+      - name: Build Windows installer
+        run: npm run build
+
+      - name: Verify installer and bundled DLL
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem dist -Filter "Eon-Launcher-V2-Setup-*.exe" -File |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+          if (-not $installer) {
+            throw "Windows installer EXE was not produced."
+          }
+
+          $packagedDll = "dist/win-unpacked/resources/EONAuthBridge.dll"
+          if (!(Test-Path $packagedDll)) {
+            throw "The installer staging directory is missing resources/EONAuthBridge.dll."
+          }
+
+          $sourceLength = (Get-Item "native/eon-bridge/bin/EONAuthBridge.dll").Length
+          $packagedLength = (Get-Item $packagedDll).Length
+          if ($sourceLength -ne $packagedLength) {
+            throw "Packaged DLL size does not match the compiled DLL."
+          }
+
+          Write-Host "Installer: $($installer.FullName)"
+          Write-Host "Bundled DLL: $((Resolve-Path $packagedDll).Path)"
+          Write-Host "DLL size: $packagedLength bytes"
+
+      - name: Upload Windows installer with bundled DLL
+        uses: actions/upload-artifact@v7
+        with:
+          name: EON-Launcher-Windows-AuthBridge
+          path: dist/Eon-Launcher-V2-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload standalone bridge DLL
+        uses: actions/upload-artifact@v7
+        with:
+          name: EONAuthBridge-windows-x64
+          path: native/eon-bridge/bin/EONAuthBridge.dll
+          if-no-files-found: error
+          retention-days: 30
