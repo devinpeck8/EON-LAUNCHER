@@ -410,6 +410,48 @@ ipcMain.handle("build:choose-and-import", async () => {
   }
 });
 
+async function requestSiriusExchangeCode() {
+  if (!supabase) {
+    throw new Error("Discord authentication is not ready. Restart EON and sign in again.");
+  }
+
+  const { data, error } = await supabase.auth.getSession();
+  if (error) {
+    throw new Error("EON could not read your Discord session: " + error.message);
+  }
+
+  const accessToken = data?.session?.access_token;
+  if (!accessToken) {
+    throw new Error("Sign in with Discord in EON before launching Fortnite.");
+  }
+
+  const response = await fetch(BACKEND_URL + "/eon/api/auth/exchange", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + accessToken,
+      "Content-Type": "application/json"
+    },
+    body: "{}",
+    redirect: "error",
+    signal: AbortSignal.timeout(10000)
+  });
+
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    const reason = typeof payload?.error === "string"
+      ? payload.error
+      : "Sirius returned HTTP " + response.status + ".";
+    throw new Error(reason);
+  }
+
+  const exchangeCode = payload?.exchange_code;
+  if (typeof exchangeCode !== "string" || !/^[a-f0-9]{64}$/i.test(exchangeCode)) {
+    throw new Error("Sirius returned an invalid exchange code.");
+  }
+
+  return exchangeCode;
+}
+
 ipcMain.handle("build:play", async () => {
   const saved = getSelectedBuild();
   if (!saved || !saved.executable) {
@@ -425,21 +467,47 @@ ipcMain.handle("build:play", async () => {
     return { ok: false, message: "The selected Fortnite executable is missing or invalid. Import that build folder again." };
   }
 
-  // Standard Epic game identity/locale arguments. These do not create or bypass
-  // an Epic account session; online play still depends on the game's supported
-  // authentication and backend services.
+  // Request a short-lived, one-time code from Sirius using the encrypted
+  // Supabase Discord session held in Electron's main process.
+  let exchangeCode;
+  try {
+    exchangeCode = await requestSiriusExchangeCode();
+    writeAuthLog("sirius_exchange_code_created", {
+      backend: BACKEND_URL,
+      expiresInSeconds: 300,
+      codePassedToGame: true
+    });
+  } catch (error) {
+    const reason = error?.message || "Sirius authentication exchange failed.";
+    writeLaunchLog("launch_auth_failed", { reason });
+    return {
+      ok: false,
+      message: "EON could not obtain a Fortnite session from Sirius: " + reason
+    };
+  }
+
+  // Epic's documented exchange-code launch contract: Fortnite redeems this
+  // one-time code through its configured OAuth backend. Never log the code.
   const launchArguments = [
+    "-AUTH_LOGIN=unused",
+    "-AUTH_PASSWORD=" + exchangeCode,
+    "-AUTH_TYPE=exchangecode",
     "-epicapp=Fortnite",
     "-epicenv=Prod",
     "-epiclocale=en-us",
     "-epicportal"
   ];
+  const safeLaunchArguments = launchArguments.map((argument) =>
+    argument.startsWith("-AUTH_PASSWORD=")
+      ? "-AUTH_PASSWORD=[REDACTED]"
+      : argument
+  );
   const workingDirectory = path.dirname(executable);
   writeLaunchLog("launch_requested", {
     executable,
     workingDirectory,
     launchMethod: "direct-game-executable",
-    arguments: launchArguments
+    arguments: safeLaunchArguments
   });
 
   try {
@@ -457,7 +525,7 @@ ipcMain.handle("build:play", async () => {
       child.once("error", (error) => {
         writeLaunchLog("spawn_error", {
           executable,
-          arguments: launchArguments,
+          arguments: safeLaunchArguments,
           error: error.message,
           code: error.code || null
         });
@@ -468,7 +536,7 @@ ipcMain.handle("build:play", async () => {
           executable,
           pid: child.pid || null,
           workingDirectory,
-          arguments: launchArguments
+          arguments: safeLaunchArguments
         });
         if (!settled) { settled = true; resolve({ pid: child.pid || null }); }
       });
@@ -494,7 +562,7 @@ ipcMain.handle("build:play", async () => {
     return {
       ok: true,
       pid: started.pid,
-      arguments: launchArguments,
+      arguments: safeLaunchArguments,
       diagnosticLog: launchLogFile,
       message: "EON started the selected Fortnite executable directly with the configured arguments. This confirms process creation only; it does not confirm that Fortnite authenticated or reached the lobby. If Epic Games Launcher still appears, the game or its installed components may be invoking it, which launch arguments alone cannot safely override."
     };
