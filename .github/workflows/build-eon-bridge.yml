@@ -27,7 +27,7 @@ jobs:
       - name: Verify output
         shell: pwsh
         run: |
-          $dll = "native/eon-bridge/build/out/EONAuthBridge.dll"
+          $dll = "native/eon-bridge/build/out/Release/EONAuthBridge.dll"
           if (!(Test-Path $dll)) {
             throw "Expected DLL was not produced: $dll"
           }
