@@ -53,12 +53,6 @@
           "eonlauncher"
         ]
       }
-    ],
-    "extraResources": [
-      {
-        "from": "native/eon-bridge/bin/EONAuthBridge.dll",
-        "to": "EONAuthBridge.dll"
-      }
     ]
   }
 }
