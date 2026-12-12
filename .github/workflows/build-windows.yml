@@ -38,7 +38,7 @@ jobs:
       - name: Verify installer exists
         shell: pwsh
         run: |
-          $installer = "dist/Eon-Launcher-V2-Setup-2.2.0.exe"
+          $installer = "dist/Eon-Launcher-V2-Setup-2.4.0.exe"
           if (-not (Test-Path $installer -PathType Leaf)) {
             throw "Expected installer was not created: $installer"
           }
@@ -48,6 +48,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: Eon-Launcher-Windows-Installer
-          path: dist/Eon-Launcher-V2-Setup-2.2.0.exe
+          path: dist/Eon-Launcher-V2-Setup-2.4.0.exe
           if-no-files-found: error
           retention-days: 30
