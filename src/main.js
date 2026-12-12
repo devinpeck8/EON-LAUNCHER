@@ -434,10 +434,8 @@ function applySiriusGameConfig(buildRoot) {
 
   const beginMarker = "; BEGIN EON SIRIUS CONNECTION";
   const endMarker = "; END EON SIRIUS CONNECTION";
-  const escapedBegin = beginMarker.replace(/[.*+?^${}()|[\]\\]/g, "\\async function requestSiriusExchangeCode() {");
-  const escapedEnd = endMarker.replace(/[.*+?^${}()|[\]\\]/g, "\\async function requestSiriusExchangeCode() {");
   const managedBlock = new RegExp(
-    "(?:^|\\r?\\n)" + escapedBegin + "[\\s\\S]*?" + escapedEnd + "(?:\\r?\\n|$)",
+    "(?:^|\\r?\\n)" + beginMarker + "[\\s\\S]*?" + endMarker + "(?:\\r?\\n|$)",
     "g"
   );
   current = current.replace(managedBlock, "").trimEnd();
