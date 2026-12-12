@@ -1,0 +1,42 @@
+name: Build EON Native Bridge
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "native/eon-bridge/**"
+      - ".github/workflows/build-eon-bridge.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-x64:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Configure x64 DLL
+        run: cmake -S native/eon-bridge -B native/eon-bridge/build -A x64
+
+      - name: Compile DLL
+        run: cmake --build native/eon-bridge/build --config Release
+
+      - name: Verify output
+        shell: pwsh
+        run: |
+          $dll = "native/eon-bridge/build/out/EONAuthBridge.dll"
+          if (!(Test-Path $dll)) {
+            throw "Expected DLL was not produced: $dll"
+          }
+          Get-Item $dll | Format-List FullName, Length
+
+      - name: Upload DLL artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EONAuthBridge-windows-x64
+          path: native/eon-bridge/build/out/EONAuthBridge.dll
+          if-no-files-found: error
+          retention-days: 30
