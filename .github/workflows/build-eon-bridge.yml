@@ -37,6 +37,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: EONAuthBridge-windows-x64
-          path: native/eon-bridge/build/out/EONAuthBridge.dll
+          path: native/eon-bridge/build/out/Release/EONAuthBridge.dll
           if-no-files-found: error
           retention-days: 30
